@@ -62,9 +62,19 @@ function bar(t,fn){var b=document.getElementById('syncBar');if(!b){b=document.cr
 function start(html,ref,first){
  var shadow=first||{},seeded=!!first;
  function push(){var d=diff(flat(),shadow);var k=Object.keys(d);if(!k.length)return;var u={};k.forEach(function(x){u['data/'+x]=d[x];if(d[x]===null)delete shadow[x];else shadow[x]=d[x]});ref.update(u).catch(function(){bar('⚠️ الحفظ على النت فشل',push)})}
- document.open();document.write(html);document.close();setTimeout(tools,1500);
- ref.child('data').on('value',function(s){if(!seeded)return;var r=s.val()||{},d=diff(r,shadow);if(!Object.keys(d).length)return;push();apply(d);shadow=r;bar('🔄 فيه بيانات جديدة، دوس للتحديث ',function(){location.reload()})});
- if(seeded)setInterval(function(){if(!document.getElementById('syncBar'))push()},3000);
+ document.open();document.write(html);document.close();var wc=document.createElement('style');wc.textContent='@media (min-width:800px) and (orientation:landscape){#acrowWelcome{width:520px!important;max-width:520px!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important;overflow:auto!important;box-shadow:0 0 0 100vmax #02408f}#acrowWelcome img{max-width:100%!important}}';document.head.appendChild(wc);setTimeout(tools,1500);
+ 
+ var ready=false,latest=null;
+ function live(ch){apply(ch);var M={w:workers,a:att,p:pend,b:absn};
+  Object.keys(ch).forEach(function(path){var x=path.split('|');if(x.length!==3||dec(x[0])!=='acrow5'||!M[x[1]])return;
+   var l=M[x[1]],id=dec(x[2]),i=l.findIndex(function(r){return String(r.id)===id});
+   if(ch[path]===null){if(i>=0)l.splice(i,1)}else if(i>=0)l[i]=JSON.parse(ch[path]);else l.push(JSON.parse(ch[path]))});
+  try{renderAll()}catch(e){}try{renderAtt()}catch(e){}}
+ function sync(r){push();var d=diff(r,shadow);if(!Object.keys(d).length)return;shadow=r;live(d)}
+ ref.child('data').on('value',function(s){if(!seeded)return;latest=s.val()||{};if(ready)sync(latest)});
+ if(seeded)setTimeout(function(){
+   var d=diff(shadow,flat());Object.keys(d).forEach(function(k){if(d[k]===null&&k.split('|').length!==3)delete d[k]});
+   live(d);ready=true;if(latest)sync(latest);setInterval(push,1000)},2500);
  else setTimeout(function(){bar('⬆️ ارفع بيانات الجهاز ده (أول مرة بس)',function(){
   if(!confirm('استعدت نسختك الكاملة هنا؟ البيانات دي هتبقى بيانات الكل'))return;
   var f=flat(),u={seeded:true,data:f};ref.update(u).then(function(){location.reload()}).catch(function(){alert('فشل الرفع')})})},4000)}
