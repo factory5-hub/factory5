@@ -78,14 +78,49 @@ function keep(){
   var el=document.querySelector(s.q);if(el&&txt(el)===s.t){el.click();i++;tries=0}else if(++tries>25)return done();setTimeout(next,300)})()}
 var APPHTML='';
 function dlApp(){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([APPHTML],{type:'text/html'}));a.download='app-open.html';document.body.appendChild(a);a.click();a.remove()}
-/* تحديد الحاضر/الغايب: زرارين، وجوه كل واحد معين أو يومية */
+/* تحديد الكل (يومية / معين) تحت تسجيل الدخول بالرقم، وتدوس على الغايب بس */
+function bulkAll(){
+ var at=document.getElementById('nku');if(!at||document.getElementById('bulkBox'))return;
+ function el(t,css,txt){var e=document.createElement(t);if(css)e.style.cssText=css;if(txt)e.textContent=txt;return e}
+ var B='display:block;width:100%;padding:15px;margin:6px 0;border:0;border-radius:12px;font-size:19px;font-weight:700;color:#fff;';
+ var box=el('div');box.id='bulkBox';
+ [['يومية','#16834a'],['معين','#c0272d']].forEach(function(t){var x=el('button',B+'background:'+t[1],'✅ تحديد الكل '+t[0]);x.type='button';x.onclick=function(){open(t[0])};box.appendChild(x)});
+ at.parentNode.parentNode.insertBefore(box,at.parentNode.nextSibling);
+ function open(tp){
+  var d=document.getElementById('d').value,sh=shift;
+  if(!d){alert('اختار التاريخ الأول');return}
+  var ov=el('div','position:fixed;inset:0;z-index:2147483647;background:#fff;color:#111;overflow:auto;padding:10px;direction:rtl');ov.id='bulkOv';
+  var back=el('button',B+'background:#1c4fb8','↩ رجوع من غير حفظ');back.type='button';back.onclick=function(){ov.remove()};ov.appendChild(back);
+  ov.appendChild(el('b','display:block;font-size:18px',tp+' - الوردية '+sh+' - '+d));
+  ov.appendChild(el('div','margin:4px 0;color:#c0272d;font-weight:700','الكل متعلّم حاضر، دوس على الغايب بس'));
+  var q=el('input','width:100%;box-sizing:border-box;padding:12px;font-size:18px;margin:6px 0;color:#111;background:#fff;border:1px solid #888;border-radius:10px');q.placeholder='دوّر بالاسم أو الرقم';ov.appendChild(q);
+  var armed=false,items=workers.filter(function(w){return String(w.st||'').trim()!=='منقطع'&&String(w.shift||'1')===String(sh)&&String(w.type||'').trim()===tp}).map(function(w){
+   var id=d+'_'+sh+'_'+w.id,p=att.some(function(a){return a.id===id}),a=absn.some(function(x){return x.id===id});
+   var it={w:w,id:id,done:p||a,absent:false};
+   var row=el('button','display:flex;justify-content:space-between;gap:8px;width:100%;padding:14px 8px;margin:3px 0;border:1px solid #ddd;border-radius:8px;font-size:17px;text-align:right;color:#111');row.type='button';
+   var name=el('span','',(w.sn||'')+' - '+w.name),st=el('b');row.appendChild(name);row.appendChild(st);
+   function paint(){st.textContent=p?'مسجل حاضر':a?'مسجل غايب':it.absent?'❌ غايب':'✅ حاضر';row.style.background=it.done?'#eee':it.absent?'#ffd6d6':'#e3f6e8'}
+   row.onclick=function(){if(it.done)return;it.absent=!it.absent;armed=false;paint();label()};
+   paint();ov.appendChild(row);it.row=row;return it});
+  q.oninput=function(){var t=q.value.trim().replace(/[٠-٩]/g,function(c){return '٠١٢٣٤٥٦٧٨٩'.indexOf(c)});
+   items.forEach(function(i){var hit=/^\d+$/.test(t)?String(i.w.sn)===String(+t):i.w.name.indexOf(t)>=0;i.row.style.display=!t||hit?'flex':'none'})};
+  var save=el('button',B+'background:#111827;position:sticky;bottom:0');save.type='button';save.id='bulkSave';ov.appendChild(save);
+  function free(abs){return items.filter(function(i){return !i.done&&i.absent===abs})}
+  function label(){save.textContent=(armed?'دوس تاني للتأكيد: ':'💾 حفظ: ')+free(false).length+' حاضر، '+free(true).length+' غايب'}
+  save.onclick=function(){
+   var pres=free(false),abs=free(true);
+   if(!pres.length&&!abs.length){alert('مفيش حد جديد يتسجل');return}
+   if(!armed){armed=true;label();return}
+   abs.forEach(function(i){put('absn',i.id,{wid:i.w.id,name:i.w.name,shift:sh,date:d})});
+   pres.forEach(function(i){mark(i.w,{date:d,shift:sh})});
+   renderAtt();ov.remove();alert('تم الحفظ: '+pres.length+' حاضر، '+abs.length+' غايب')};
+  label();document.body.appendChild(ov);
+ }
+}
+/* يشيل زرارين «أحدد الغايب/الحاضرين بس» ويحط الكود الجديد مكانهم */
 function splitBulk(h){
- var i=h.indexOf('id="acrow-bulk-att"');if(i<0)return h;var j=h.indexOf('</'+'script>',i),c=h.slice(i,j);
- var choose="function choose(m){var ov=el('div','position:fixed;inset:0;z-index:2147483647;background:#fff;color:#111;padding:16px;direction:rtl');ov.id='bulkOv';ov.appendChild(el('b','display:block;font-size:19px',m?'أحدد الغايب بس':'أحدد الحاضر بس'));[['معين','#c0272d'],['يومية','#16834a'],['','#1c4fb8']].forEach(function(t){var x=el('button',B+'background:'+t[1],t[0]||'↩ رجوع للبرنامج');x.type='button';x.onclick=function(){ov.remove();if(t[0])open(m,t[0])};ov.appendChild(x)});document.body.appendChild(ov)}b1.onclick=function(){choose(true)};b2.onclick=function(){choose(false)};";
- var num="var nk=el('input','width:100%;box-sizing:border-box;padding:14px;font-size:22px;text-align:center;margin:6px 0;color:#111;background:#fff;border:2px solid #c0272d;border-radius:10px');nk.id='bulkNum';nk.placeholder='اكتب الرقم';nk.setAttribute('inputmode','numeric');var nb=el('button',B+'background:#c0272d',absMode?'علّمه غايب':'علّمه حاضر');nb.type='button';var msg=el('div','font-weight:700;margin:4px 0;line-height:1.7');function go(){var toks=nk.value.replace(/[٠-٩]/g,function(d){return '٠١٢٣٤٥٦٧٨٩'.indexOf(d)}).split(/[^0-9]+/).filter(Boolean);nk.value='';var out=toks.map(function(t){var same=function(w){return String(w.sn)===String(+t)};var it=items.filter(function(i){return same(i.w)})[0];if(!it){var w=workers.filter(function(w){return same(w)&&String(w.st||'').trim()!=='منقطع'})[0];return w?'❌ '+t+' - '+w.name+' ('+w.type+'، الوردية '+(w.shift||'1')+') مش في القايمة دي':'❌ الرقم '+t+' مش موجود'}if(it.c.disabled)return '⚠️ '+t+' - '+it.w.name+' مسجل قبل كده';it.c.checked=true;it.c.onchange();return '✓ '+t+' - '+it.w.name});if(out.length){msg.textContent='';out.forEach(function(x){msg.appendChild(el('div','',x))})}nk.focus()}nb.onclick=go;nk.onkeydown=function(e){if(e.key==='Enter'){e.preventDefault();go()}};[nk,nb,msg].forEach(function(x){ov.insertBefore(x,q)});";
- var R=[["function open(absMode){","function open(absMode,tp){"],["===String(sh)","===String(sh)&&String(w.type||'').trim()===tp"],["' - الوردية '+sh","' - '+tp+' - الوردية '+sh"],["b1.onclick=function(){open(true)};b2.onclick=function(){open(false)};",choose],["var save=el('button'",num+"var save=el('button'"]];
- for(var k=0;k<R.length;k++){if(c.indexOf(R[k][0])<0)return h;c=c.replace(R[k][0],function(){return R[k][1]})}
- return h.slice(0,i)+c+h.slice(j)}
+ var i=h.indexOf('id="acrow-bulk-att">');if(i<0)return h;i=h.indexOf('>',i)+1;var j=h.indexOf('</'+'script>',i);
+ return h.slice(0,i)+'\n('+bulkAll.toString()+')();\n'+h.slice(j)}
 /* بيانات العامل تفضل ظاهرة 7 ثواني حتى لو القايمة اترسمت من جديد */
 function holdName(h){
  var R=[[/tmr=setTimeout\(disarm,5000\);\s*return\}/,"var A=window.ACARM,left=A&&A.id===w.id&&A.on===!!on&&A.until>Date.now()?A.until-Date.now():7000;window.ACARM={id:w.id,on:!!on,until:Date.now()+left};tmr=setTimeout(disarm,left);return}"],
