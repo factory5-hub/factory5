@@ -1,0 +1,1 @@
+window.FB={apiKey:"AIzaSyBv6JYeX9vWB9XLRKFOOyMfHIbVwAm8tk0",authDomain:"factory5-2027.firebaseapp.com",databaseURL:"https://factory5-2027-default-rtdb.europe-west1.firebasedatabase.app",projectId:"factory5-2027"};
