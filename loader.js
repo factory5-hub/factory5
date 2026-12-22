@@ -42,7 +42,7 @@ function lockAll(all){var l=$('p-leave'),i=$('p-inc');
 function tools(){link();setInterval(lockAll,300);document.addEventListener('visibilitychange',function(){if(document.hidden)lockAll(true)});var st=document.createElement('style');st.textContent='#bulkOv label{background:#fff}#bulkOv label:nth-of-type(even){background:#cfe3ff}';document.head.appendChild(st);
  function tile(id,icon,title,sub,f){var l=document.querySelector('.accard[data-extra="leave"]');if(!l||$(id))return;var c=document.createElement('button');c.type='button';c.className='accard';c.id=id;c.innerHTML='<span class="ic" style="background:#0f766e">'+icon+'</span><span><b>'+title+'</b><small>'+sub+'</small></span>';c.onclick=f;l.parentNode.appendChild(c)}
  setInterval(function(){tile('fsCard','⛶','ملء الشاشة','تكبير العرض',function(){var d=document,e=d.documentElement;if(d.fullscreenElement)d.exitFullscreen();else if(e.requestFullscreen)e.requestFullscreen();else alert('ثبّت التطبيق علشان يفتح بملء الشاشة')});
-  tile('outCard','🚪','خروج','تسجيل الخروج',function(){auth.signOut().then(function(){location.reload()})})},800)}
+  tile('outCard','🚪','خروج','تسجيل الخروج',function(){try{localStorage.removeItem('acPwOk')}catch(e){}auth.signOut().then(function(){location.reload()})})},800)}
 var enc=function(k){return encodeURIComponent(k).replace(/\./g,'%2E')},dec=decodeURIComponent;
 function obj(x){return x&&typeof x==='object'&&!Array.isArray(x)}
 function isList(x){return Array.isArray(x)&&x.length&&x.every(function(i){return obj(i)&&i.id!=null})}
@@ -134,8 +134,10 @@ function lockWelcome(h){
  if(h.indexOf(a)<0)return h;
  h=h.replace(a,function(){return "document.getElementById('acrowWelcomeGo').onclick=function(){window.ACLOGIN(go)};"});
  return h.replace('<style id="acrow-welcome-css">',function(m){return m+'#acrowWelcome .wl-tiles,#acrowWelcome .wl-tiles *{pointer-events:none!important}'})}
+function remember(){try{localStorage.setItem('acPwOk','1')}catch(e){}}
 window.ACLOGIN=function(done){
- if(window.ACTYPED)return done();
+ var seen=false;try{seen=localStorage.getItem('acPwOk')==='1'}catch(e){}
+ if(window.ACTYPED||(seen&&auth.currentUser)){remember();return done()}
  if($('acPw'))return;
  var ov=document.createElement('div');ov.id='acPw';ov.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#02408f;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;direction:rtl;font-family:sans-serif';
  function el(t,css,txt){var e=document.createElement(t);e.style.cssText='width:100%;max-width:360px;box-sizing:border-box;'+css;if(txt)e.textContent=txt;ov.appendChild(e);return e}
@@ -145,7 +147,7 @@ window.ACLOGIN=function(done){
  var msg=el('div','color:#fff;text-align:center;min-height:24px');
  var back=el('button','padding:12px;font-size:16px;border:1px solid #fff;border-radius:12px;background:transparent;color:#fff','↩ رجوع');back.type='button';back.onclick=function(){ov.remove()};
  function enter(){if(!i.value||ok.disabled)return;ok.disabled=true;msg.textContent='لحظة...';
-  login(i.value).then(function(){ov.remove();done()}).catch(function(e){ok.disabled=false;i.value='';msg.textContent=/network/i.test(e&&e.code)?'❌ مفيش نت':'❌ الباسورد غلط'})}
+  login(i.value).then(function(){remember();ov.remove();done()}).catch(function(e){ok.disabled=false;i.value='';msg.textContent=/network/i.test(e&&e.code)?'❌ مفيش نت':'❌ الباسورد غلط'})}
  ok.onclick=enter;i.onkeydown=function(e){if(e.key==='Enter')enter()};
  document.body.appendChild(ov);i.focus()};
 function start(html,ref,first){APPHTML=html;html=lockWelcome(holdName(splitBulk(html)));
