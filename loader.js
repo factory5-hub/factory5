@@ -128,7 +128,27 @@ function holdName(h){
   [/\}\)\(\);(?=\s*var cl=document\.createElement\('div'\);\s*cl\.className='cell')/,"})();if(window.ACARM&&ACARM.id===w.id&&ACARM.on===!!on&&ACARM.until>Date.now())b.onclick();"]];
  for(var k=0;k<R.length;k++){if(!R[k][0].test(h))return h}
  R.forEach(function(r){h=h.replace(r[0],function(){return r[1]})});return h}
-function start(html,ref,first){APPHTML=html;html=holdName(splitBulk(html));
+/* شاشة الترحيب: الأيقونات ثابتة، والدخول من زرار «تسجيل الدخول» بالباسورد */
+function lockWelcome(h){
+ var a="document.getElementById('acrowWelcomeGo').onclick=function(){go()};";
+ if(h.indexOf(a)<0)return h;
+ h=h.replace(a,function(){return "document.getElementById('acrowWelcomeGo').onclick=function(){window.ACLOGIN(go)};"});
+ return h.replace('<style id="acrow-welcome-css">',function(m){return m+'#acrowWelcome .wl-tiles,#acrowWelcome .wl-tiles *{pointer-events:none!important}'})}
+window.ACLOGIN=function(done){
+ if(window.ACTYPED)return done();
+ if($('acPw'))return;
+ var ov=document.createElement('div');ov.id='acPw';ov.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#02408f;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;direction:rtl;font-family:sans-serif';
+ function el(t,css,txt){var e=document.createElement(t);e.style.cssText='width:100%;max-width:360px;box-sizing:border-box;'+css;if(txt)e.textContent=txt;ov.appendChild(e);return e}
+ el('b','color:#fff;font-size:24px;text-align:center','🔒 اكتب الباسورد');
+ var i=el('input','padding:16px;font-size:20px;text-align:center;border:0;border-radius:12px;background:#fff;color:#111');i.type='password';
+ var ok=el('button','padding:16px;font-size:20px;font-weight:700;border:0;border-radius:12px;background:#c0272d;color:#fff','دخول');ok.type='button';
+ var msg=el('div','color:#fff;text-align:center;min-height:24px');
+ var back=el('button','padding:12px;font-size:16px;border:1px solid #fff;border-radius:12px;background:transparent;color:#fff','↩ رجوع');back.type='button';back.onclick=function(){ov.remove()};
+ function enter(){if(!i.value||ok.disabled)return;ok.disabled=true;msg.textContent='لحظة...';
+  login(i.value).then(function(){ov.remove();done()}).catch(function(e){ok.disabled=false;i.value='';msg.textContent=/network/i.test(e&&e.code)?'❌ مفيش نت':'❌ الباسورد غلط'})}
+ ok.onclick=enter;i.onkeydown=function(e){if(e.key==='Enter')enter()};
+ document.body.appendChild(ov);i.focus()};
+function start(html,ref,first){APPHTML=html;html=lockWelcome(holdName(splitBulk(html)));
  var shadow=first||{},seeded=!!first;
  function push(){var d=diff(flat(),shadow);var k=Object.keys(d);if(!k.length)return;var u={};k.forEach(function(x){u['data/'+x]=d[x];if(d[x]===null)delete shadow[x];else shadow[x]=d[x]});ref.update(u).catch(function(){bar('⚠️ الحفظ على النت فشل',push)})}
  document.open();document.write(html);document.close();var wc=document.createElement('style');wc.textContent='@media (min-width:800px) and (orientation:landscape){#acrowWelcome{width:520px!important;max-width:520px!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important;overflow:auto!important;box-shadow:0 0 0 100vmax #02408f}#acrowWelcome img{max-width:100%!important}}';document.head.appendChild(wc);setTimeout(function(){tools();keep()},1500);
@@ -164,6 +184,6 @@ function openApp(){var t0=Date.now(),step='بيحمل';var tm=setInterval(functi
  /network|offline/i.test(c)?'مفيش نت':'خطأ تاني';
  say('❌ '+m+' ['+c.slice(0,80)+']')})}
 var opened=false;function go(){if(!opened){opened=true;openApp()}}
-$('go').onclick=function(){say('لحظة...');auth.setPersistence($('rm').checked?P.LOCAL:P.NONE).then(function(){return login($('p').value)}).then(go).catch(function(){say('❌ الباسورد غلط أو مفيش نت')})};
+$('go').onclick=function(){say('لحظة...');auth.setPersistence($('rm').checked?P.LOCAL:P.NONE).then(function(){return login($('p').value)}).then(function(){window.ACTYPED=true;go()}).catch(function(){say('❌ الباسورد غلط أو مفيش نت')})};
 auth.onAuthStateChanged(function(u){if(u&&!opened&&$('p')&&!$('p').value)u.getIdToken(true).then(go).catch(function(){auth.signOut();say('الباسورد اتغير، اكتب الجديد')})});
 })();
