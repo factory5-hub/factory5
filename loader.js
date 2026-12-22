@@ -12,33 +12,37 @@ var adminUntil=0;
 function sha(t){return crypto.subtle.digest('SHA-256',new TextEncoder().encode('acrow|'+t)).then(function(b){return Array.from(new Uint8Array(b)).join('.')})}
 function isAdmin(c){c=String(c||'').trim().replace(/[٠-٩]/g,function(d){return '٠١٢٣٤٥٦٧٨٩'.indexOf(d)});
  return Promise.all([sha(c),firebase.database().ref().child('admin').get()]).then(function(a){var h=a[1].val();return h?h===a[0]:c==='2478'})}
-function need(fn){if(Date.now()<adminUntil)return fn();var c=prompt('اكتب رمز الأدمن');if(!c)return;
- isAdmin(c).then(function(ok){if(!ok)return alert('❌ رمز الأدمن غلط');adminUntil=Infinity;fn()}).catch(function(){alert('مفيش نت')})}
-function changeAdmin(){var o=prompt('رمز الأدمن الحالي');if(!o)return;isAdmin(o).then(function(ok){if(!ok)return alert('❌ الرمز غلط');var n=prompt('رمز الأدمن الجديد (4 أو أكتر)');if(!n||n.trim().length<4)return alert('لازم 4 على الأقل');
- return sha(n.trim()).then(function(h){return firebase.database().ref().update({admin:h})}).then(function(){adminUntil=0;alert('تم تغيير رمز الأدمن ✅')})}).catch(function(){alert('مفيش نت')})}
-function changePw(){need(function(){var o=prompt('باسورد الدخول الحالي');if(!o)return;var nw=prompt('باسورد الدخول الجديد (6 أو أكتر)');if(!nw)return;if(nw.length<6)return alert('لازم 6 على الأقل');
- login(o).then(function(c){return c.user.updatePassword(nw)}).then(function(){alert('تم تغيير باسورد الدخول ✅')}).catch(function(){alert('الباسورد الحالي غلط أو مفيش نت')})})}
+function norm(c){return String(c||'').trim().replace(/[٠-٩]/g,function(d){return '٠١٢٣٤٥٦٧٨٩'.indexOf(d)})}
+function okCode(key,c){c=norm(c);return Promise.all([sha(c),firebase.database().ref().child(key).get()]).then(function(a){var h=a[1].val();return h?(h===a[0]||isAdmin(c)):isAdmin(c)})}
+function need(fn){if(Date.now()<adminUntil)return fn();var c=prompt('اكتب رمز الإجازات');if(!c)return;
+ okCode('leaveCode',c).then(function(ok){if(!ok)return alert('❌ الرمز غلط');adminUntil=Infinity;fn()}).catch(function(){alert('مفيش نت')})}
+function setCode(key,label){var n=prompt(label+' الجديد (4 أرقام أو أكتر)');if(!n)return;n=norm(n);if(!/^\d{4,12}$/.test(n))return alert('لازم أرقام بس، 4 على الأقل');
+ var u={};sha(n).then(function(h){u[key]=h;return firebase.database().ref().update(u)}).then(function(){alert('تم تغيير '+label+' ✅')}).catch(function(){alert('مفيش نت')})}
+function changePw(){var o=prompt('باسورد الدخول الحالي');if(!o)return;var nw=prompt('باسورد الدخول الجديد (6 أو أكتر)');if(!nw)return;if(nw.length<6)return alert('لازم 6 على الأقل');
+ login(o).then(function(c){return c.user.updatePassword(nw)}).then(function(){alert('تم تغيير باسورد الدخول ✅')}).catch(function(){alert('الباسورد الحالي غلط أو مفيش نت')})}
+function adminMenu(){var c=prompt('اكتب رمز الأدمن');if(!c)return;isAdmin(norm(c)).then(function(ok){if(!ok)return alert('❌ رمز الأدمن غلط');
+ var ov=document.createElement('div');ov.id='admOv';ov.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#fff;padding:16px;overflow:auto;direction:rtl';
+ [['🔑 تغيير باسورد الدخول',changePw],['🎯 تغيير رمز الحافز',function(){setCode('incCode','رمز الحافز')}],['📅 تغيير رمز الإجازات',function(){setCode('leaveCode','رمز الإجازات')}],['🛡️ تغيير رمز الأدمن',function(){setCode('admin','رمز الأدمن')}],['↩ رجوع للبرنامج',function(){ov.remove()}]].forEach(function(x){
+  var b=document.createElement('button');b.type='button';b.textContent=x[0];b.style.cssText='display:block;width:100%;padding:16px;margin:10px 0;border:0;border-radius:12px;font-size:18px;font-weight:700;color:#fff;background:#1c4fb8';b.onclick=x[1];ov.appendChild(b)});
+ document.body.appendChild(ov)}).catch(function(){alert('مفيش نت')})}
 function incUnlock(){var i=$('incPin'),m=$('incPinMsg');if(!i.value)return;m.textContent='لحظة...';
- isAdmin(i.value).then(function(ok){if(!ok){m.textContent='❌ الرمز غلط';return}m.textContent='';i.value='';INCUNL=true;incLockApply();$('p-inc').classList.remove('inclocked');incRender()}).catch(function(){m.textContent='مفيش نت'})}
+ okCode('incCode',i.value).then(function(ok){if(!ok){m.textContent='❌ الرمز غلط';return}m.textContent='';i.value='';INCUNL=true;incLockApply();$('p-inc').classList.remove('inclocked');incRender()}).catch(function(){m.textContent='مفيش نت'})}
+function lvOpen(){var i=$('lvPinIn'),m=$('lvPinMsg');if(!i.value)return;okCode('leaveCode',i.value).then(function(ok){i.value='';if(!ok){m.textContent='❌ الرمز غلط';return}m.textContent='';adminUntil=Infinity;$('leavePermissionReports').classList.remove('lvlocked');$('lvSecLock').style.display='none'}).catch(function(){m.textContent='مفيش نت'})}
 function link(){
- addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('#incUnlock,#incChg,#pwCard,#admCard');if(!t){var g=e.target.closest&&e.target.closest('[data-leave-menu="balance"],#lvBalSave,[data-edit-balance],[data-fp-edit],[data-bk-open],[data-bk="save"],#lvImpGo');if(g&&Date.now()>=adminUntil){e.preventDefault();e.stopImmediatePropagation();need(function(){g.click()})}return}e.preventDefault();e.stopImmediatePropagation();if(t.id==='incUnlock')incUnlock();else if(t.id==='pwCard')changePw();else changeAdmin()},true);
+ addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('#incUnlock,#incChg,#lvPinGo,#admCard');if(!t){var g=e.target.closest&&e.target.closest('[data-leave-menu="balance"],#lvBalSave,[data-edit-balance],[data-fp-edit],[data-bk-open],[data-bk="save"],#lvImpGo');if(g&&Date.now()>=adminUntil){e.preventDefault();e.stopImmediatePropagation();need(function(){g.click()})}return}e.preventDefault();e.stopImmediatePropagation();if(t.id==='incUnlock')incUnlock();else if(t.id==='lvPinGo')lvOpen();else adminMenu()},true);
  addEventListener('keydown',function(e){if(e.target.id==='incPin'&&e.key==='Enter'){e.stopImmediatePropagation();incUnlock()}},true);
  setInterval(function(){
-  var i=$('incPin');if(i){i.setAttribute('inputmode','text');i.maxLength=40;i.placeholder='رمز الأدمن';i.style.setProperty('display','block','important');var g=$('incUnlock');if(g)g.style.setProperty('display','block','important');var p=document.querySelector('#incLock .acpad');if(p)p.style.setProperty('display','none','important')}
-  var l=document.querySelector('.accard[data-extra="leave"]');if(l&&!$('pwCard')){var c=document.createElement('button');c.type='button';c.className='accard';c.id='pwCard';c.innerHTML='<span class="ic" style="background:#1c4fb8">🔑</span><span><b>تغيير الباسورد</b><small>باسورد دخول البرنامج</small></span>';l.parentNode.insertBefore(c,l.nextSibling);var x=c.cloneNode();x.id='admCard';x.innerHTML='<span class="ic" style="background:#6b21a8">🛡️</span><span><b>رمز الأدمن</b><small>الحافز والأرصدة</small></span>';l.parentNode.insertBefore(x,c.nextSibling)}},800);
+  var i=$('incPin');if(i){i.setAttribute('inputmode','text');i.maxLength=40;i.placeholder='رمز الحافز';i.style.setProperty('display','block','important');var g=$('incUnlock');if(g)g.style.setProperty('display','block','important');var p=document.querySelector('#incLock .acpad');if(p)p.style.setProperty('display','none','important')}
+  var l=document.querySelector('.accard[data-extra="leave"]');if(l&&!$('admCard')){var x=document.createElement('button');x.type='button';x.className='accard';x.id='admCard';x.innerHTML='<span class="ic" style="background:#6b21a8">🛡️</span><span><b>رمز الأدمن</b><small>تغيير كل الرموز</small></span>';l.parentNode.insertBefore(x,l.nextSibling)}},800);
  function check(){var u=auth.currentUser;if(u)u.getIdToken(true).catch(function(e){if(/token|expired|disabled|not-found/i.test(e.code))auth.signOut().then(function(){location.reload()})})}
  setInterval(check,60000)}
 function lockAll(all){var l=$('p-leave'),i=$('p-inc');
  if(all||!l||!l.classList.contains('on'))adminUntil=0;
  if(i&&(all||!i.classList.contains('on'))&&!i.classList.contains('inclocked')){INCUNL=false;incLockApply()}}
-function tools(){link();setInterval(lockAll,300);document.addEventListener('visibilitychange',function(){if(document.hidden)lockAll(true)});var m=document.createElement('div');m.style.cssText='position:fixed;bottom:70px;right:8px;z-index:2147483646;display:flex;flex-direction:column;gap:6px;direction:rtl';
- function btn(t,f){var b=document.createElement('button');b.type='button';b.textContent=t;b.style.cssText='padding:10px 14px;border:0;border-radius:20px;background:#1c4fb8;color:#fff;font-size:14px;font-weight:700';b.onclick=f;m.appendChild(b);return b}
- var list=[btn('⛶ ملء الشاشة',function(){var d=document,e=d.documentElement;if(d.fullscreenElement)d.exitFullscreen();else if(e.requestFullscreen)e.requestFullscreen();else alert('الموبايل ده مش بيدعم ملء الشاشة، ثبّت التطبيق')}),
- btn('🔑 تغيير الباسورد',changePw),
- btn('🚪 خروج',function(){auth.signOut().then(function(){location.reload()})})];
- list.forEach(function(b){b.style.display='none'});
- var g=btn('⚙️',function(){list.forEach(function(b){b.style.display=b.style.display==='none'?'block':'none'})});g.style.alignSelf='flex-end';
- document.body.appendChild(m)}
+function tools(){link();setInterval(lockAll,300);document.addEventListener('visibilitychange',function(){if(document.hidden)lockAll(true)});var st=document.createElement('style');st.textContent='#bulkOv label{background:#fff}#bulkOv label:nth-of-type(even){background:#cfe3ff}';document.head.appendChild(st);
+ function tile(id,icon,title,sub,f){var l=document.querySelector('.accard[data-extra="leave"]');if(!l||$(id))return;var c=document.createElement('button');c.type='button';c.className='accard';c.id=id;c.innerHTML='<span class="ic" style="background:#0f766e">'+icon+'</span><span><b>'+title+'</b><small>'+sub+'</small></span>';c.onclick=f;l.parentNode.appendChild(c)}
+ setInterval(function(){tile('fsCard','⛶','ملء الشاشة','تكبير العرض',function(){var d=document,e=d.documentElement;if(d.fullscreenElement)d.exitFullscreen();else if(e.requestFullscreen)e.requestFullscreen();else alert('ثبّت التطبيق علشان يفتح بملء الشاشة')});
+  tile('outCard','🚪','خروج','تسجيل الخروج',function(){auth.signOut().then(function(){location.reload()})})},800)}
 var enc=function(k){return encodeURIComponent(k).replace(/\./g,'%2E')},dec=decodeURIComponent;
 function obj(x){return x&&typeof x==='object'&&!Array.isArray(x)}
 function isList(x){return Array.isArray(x)&&x.length&&x.every(function(i){return obj(i)&&i.id!=null})}
