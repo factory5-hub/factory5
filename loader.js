@@ -62,7 +62,7 @@ function bar(t,fn){var b=document.getElementById('syncBar');if(!b){b=document.cr
 /* إخفاء رسالة التحديث + الرجوع لنفس المكان بعد الريفريش */
 function keep(){
  var K='keepPlace',trail=[];try{trail=JSON.parse(sessionStorage.getItem(K))||[]}catch(e){}
- function sig(){var w=$('acrowWelcome');return Array.from(document.querySelectorAll('[id^="p-"].on')).map(function(x){return x.id}).join()+'|'+(w&&w.getClientRects().length?1:0)}
+ function sig(){var w=$('acrowWelcome');var f=$('acrowFull');return (f&&!f.hidden?f.getAttribute('data-title'):'')+Array.from(document.querySelectorAll('[id^="p-"].on')).map(function(x){return x.id}).join()+'|'+(w&&w.getClientRects().length?1:0)}
  function txt(el){return (el.textContent||'').replace(/[0-9٠-٩\s]+/g,' ').trim().slice(0,60)}
  function sel(el){if(el.id)return '#'+CSS.escape(el.id);var p=[];while(el&&el!==document.body){if(el.id){p.unshift('#'+CSS.escape(el.id));return p.join('>')}var n=1,s=el;while((s=s.previousElementSibling))n++;p.unshift(el.tagName+':nth-child('+n+')');el=el.parentElement}p.unshift('body');return p.join('>')}
  function save(){try{sessionStorage.setItem(K,JSON.stringify(trail));sessionStorage.setItem(K+'Y',scrollY)}catch(e){}}
@@ -78,7 +78,21 @@ function keep(){
   var el=document.querySelector(s.q);if(el&&txt(el)===s.t){el.click();i++;tries=0}else if(++tries>25)return done();setTimeout(next,300)})()}
 var APPHTML='';
 function dlApp(){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([APPHTML],{type:'text/html'}));a.download='app-open.html';document.body.appendChild(a);a.click();a.remove()}
-function start(html,ref,first){APPHTML=html;
+/* تحديد الحاضر/الغايب: زرارين، وجوه كل واحد معين أو يومية */
+function splitBulk(h){
+ var i=h.indexOf('id="acrow-bulk-att"');if(i<0)return h;var j=h.indexOf('</'+'script>',i),c=h.slice(i,j);
+ var choose="function choose(m){var ov=el('div','position:fixed;inset:0;z-index:2147483647;background:#fff;color:#111;padding:16px;direction:rtl');ov.id='bulkOv';ov.appendChild(el('b','display:block;font-size:19px',m?'أحدد الغايب بس':'أحدد الحاضر بس'));[['معين','#c0272d'],['يومية','#16834a'],['','#1c4fb8']].forEach(function(t){var x=el('button',B+'background:'+t[1],t[0]||'↩ رجوع للبرنامج');x.type='button';x.onclick=function(){ov.remove();if(t[0])open(m,t[0])};ov.appendChild(x)});document.body.appendChild(ov)}b1.onclick=function(){choose(true)};b2.onclick=function(){choose(false)};";
+ var R=[["function open(absMode){","function open(absMode,tp){"],["===String(sh)","===String(sh)&&String(w.type||'').trim()===tp"],["' - الوردية '+sh","' - '+tp+' - الوردية '+sh"],["b1.onclick=function(){open(true)};b2.onclick=function(){open(false)};",choose]];
+ for(var k=0;k<R.length;k++){if(c.indexOf(R[k][0])<0)return h;c=c.replace(R[k][0],function(){return R[k][1]})}
+ return h.slice(0,i)+c+h.slice(j)}
+/* بيانات العامل تفضل ظاهرة 7 ثواني حتى لو القايمة اترسمت من جديد */
+function holdName(h){
+ var R=[[/tmr=setTimeout\(disarm,5000\);\s*return\}/,"var A=window.ACARM,left=A&&A.id===w.id&&A.on===!!on&&A.until>Date.now()?A.until-Date.now():7000;window.ACARM={id:w.id,on:!!on,until:Date.now()+left};tmr=setTimeout(disarm,left);return}"],
+  [/clearTimeout\(tmr\);\s*armed=false;(?=\s*if\(on\)\{var id=)/,"clearTimeout(tmr);armed=false;window.ACARM=null;"],
+  [/\}\)\(\);(?=\s*var cl=document\.createElement\('div'\);\s*cl\.className='cell')/,"})();if(window.ACARM&&ACARM.id===w.id&&ACARM.on===!!on&&ACARM.until>Date.now())b.onclick();"]];
+ for(var k=0;k<R.length;k++){if(!R[k][0].test(h))return h}
+ R.forEach(function(r){h=h.replace(r[0],function(){return r[1]})});return h}
+function start(html,ref,first){APPHTML=html;html=holdName(splitBulk(html));
  var shadow=first||{},seeded=!!first;
  function push(){var d=diff(flat(),shadow);var k=Object.keys(d);if(!k.length)return;var u={};k.forEach(function(x){u['data/'+x]=d[x];if(d[x]===null)delete shadow[x];else shadow[x]=d[x]});ref.update(u).catch(function(){bar('⚠️ الحفظ على النت فشل',push)})}
  document.open();document.write(html);document.close();var wc=document.createElement('style');wc.textContent='@media (min-width:800px) and (orientation:landscape){#acrowWelcome{width:520px!important;max-width:520px!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important;overflow:auto!important;box-shadow:0 0 0 100vmax #02408f}#acrowWelcome img{max-width:100%!important}}';document.head.appendChild(wc);setTimeout(function(){tools();keep()},1500);
