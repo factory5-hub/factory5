@@ -3,10 +3,20 @@ var EMAIL='factory5@acrow.app',$=function(i){return document.getElementById(i)},
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 var ev=null;addEventListener('beforeinstallprompt',function(e){e.preventDefault();ev=e});
 $('inst').onclick=function(){if(ev)ev.prompt();else alert('من قائمة المتصفح اختار «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»')};
-firebase.initializeApp(window.FB);var auth=firebase.auth();auth.setPersistence(firebase.auth.Auth.Persistence.NONE);
+firebase.initializeApp(window.FB);var auth=firebase.auth();
 function login(p){return auth.signInWithEmailAndPassword(EMAIL,p)}
-$('ch').onclick=function(){var nw=$('nw').value;if(nw.length<6)return say('الجديد لازم 6 حروف على الأقل');
- login($('o').value).then(function(c){return c.user.updatePassword(nw)}).then(function(){say('تم تغيير الباسورد ✅')}).catch(function(){say('الباسورد الحالي غلط أو مفيش نت')})};
+var P=firebase.auth.Auth.Persistence;
+function getApp(){return caches.open('enc').then(function(c){return c.match('app.enc?v=2').then(function(h){if(h)return h;return fetch('app.enc?v=2').then(function(r){if(!r.ok)throw new Error('network');c.put('app.enc?v=2',r.clone());return r})})}).then(function(r){return r.arrayBuffer()})}
+var early=getApp();early.catch(function(){});
+function tools(){var m=document.createElement('div');m.style.cssText='position:fixed;bottom:70px;right:8px;z-index:2147483646;display:flex;flex-direction:column;gap:6px;direction:rtl';
+ function btn(t,f){var b=document.createElement('button');b.type='button';b.textContent=t;b.style.cssText='padding:10px 14px;border:0;border-radius:20px;background:#1c4fb8;color:#fff;font-size:14px;font-weight:700';b.onclick=f;m.appendChild(b);return b}
+ var list=[btn('⛶ ملء الشاشة',function(){var d=document,e=d.documentElement;if(d.fullscreenElement)d.exitFullscreen();else if(e.requestFullscreen)e.requestFullscreen();else alert('الموبايل ده مش بيدعم ملء الشاشة، ثبّت التطبيق')}),
+ btn('🔑 تغيير الباسورد',function(){var o=prompt('الباسورد الحالي');if(!o)return;var nw=prompt('الباسورد الجديد (6 حروف أو أكتر)');if(!nw)return;if(nw.length<6)return alert('لازم 6 حروف على الأقل');
+  auth.signInWithEmailAndPassword(EMAIL,o).then(function(c){return c.user.updatePassword(nw)}).then(function(){alert('تم تغيير الباسورد ✅')}).catch(function(){alert('الباسورد الحالي غلط أو مفيش نت')})}),
+ btn('🚪 خروج',function(){auth.signOut().then(function(){location.reload()})})];
+ list.forEach(function(b){b.style.display='none'});
+ var g=btn('⚙️',function(){list.forEach(function(b){b.style.display=b.style.display==='none'?'block':'none'})});g.style.alignSelf='flex-end';
+ document.body.appendChild(m)}
 var enc=function(k){return encodeURIComponent(k).replace(/\./g,'%2E')},dec=decodeURIComponent;
 function obj(x){return x&&typeof x==='object'&&!Array.isArray(x)}
 function isList(x){return Array.isArray(x)&&x.length&&x.every(function(i){return obj(i)&&i.id!=null})}
@@ -26,20 +36,29 @@ function bar(t,fn){var b=document.getElementById('syncBar');if(!b){b=document.cr
 function start(html,ref,first){
  var shadow=first||{},seeded=!!first;
  function push(){var d=diff(flat(),shadow);var k=Object.keys(d);if(!k.length)return;var u={};k.forEach(function(x){u['data/'+x]=d[x];if(d[x]===null)delete shadow[x];else shadow[x]=d[x]});ref.update(u).catch(function(){bar('⚠️ الحفظ على النت فشل',push)})}
- document.open();document.write(html);document.close();
- ref.child('data').on('value',function(s){if(!seeded)return;var r=s.val()||{},d=diff(r,shadow);if(!Object.keys(d).length)return;push();apply(d);shadow=r;bar('🔄 فيه بيانات جديدة، دوس للتحديث (وادخل الباسورد)',function(){location.reload()})});
+ document.open();document.write(html);document.close();setTimeout(tools,1500);
+ ref.child('data').on('value',function(s){if(!seeded)return;var r=s.val()||{},d=diff(r,shadow);if(!Object.keys(d).length)return;push();apply(d);shadow=r;bar('🔄 فيه بيانات جديدة، دوس للتحديث ',function(){location.reload()})});
  if(seeded)setInterval(function(){if(!document.getElementById('syncBar'))push()},3000);
  else setTimeout(function(){bar('⬆️ ارفع بيانات الجهاز ده (أول مرة بس)',function(){
   if(!confirm('استعدت نسختك الكاملة هنا؟ البيانات دي هتبقى بيانات الكل'))return;
   var f=flat(),u={seeded:true,data:f};ref.update(u).then(function(){location.reload()}).catch(function(){alert('فشل الرفع')})})},4000)}
-$('go').onclick=function(){say('لحظة...');login($('p').value).then(function(){
+function openApp(){say('بيفتح... أول مرة بتاخد وقت');
  var ref=firebase.database().ref();
- return Promise.all([ref.child('key').get(),ref.child('seeded').get(),fetch('app.enc').then(function(r){return r.arrayBuffer()})]).then(function(a){
+ return Promise.all([ref.child('key').get(),ref.child('seeded').get(),early]).then(function(a){
   var raw=Uint8Array.from(atob(a[0].val()),function(c){return c.charCodeAt(0)}),buf=new Uint8Array(a[2]);
   return crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']).then(function(k){return crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},k,buf.slice(12))}).then(function(pl){
-   var html=new TextDecoder().decode(pl);
+   var z=new Uint8Array(pl),done=(z[0]===31&&z[1]===139)?new Response(new Blob([pl]).stream().pipeThrough(new DecompressionStream('gzip'))).text():Promise.resolve(new TextDecoder().decode(pl));return done.then(function(html){
    if(!a[1].val())return start(html,ref,null);
    return ref.child('data').get().then(function(s){var r=s.val()||{};apply(diff(r,flat()));
-    return new Promise(function(ok){var q=indexedDB.deleteDatabase('acrow5db');q.onsuccess=q.onerror=q.onblocked=ok}).then(function(){start(html,ref,r)})})})})})
- .catch(function(e){say('الباسورد غلط أو الإعداد ناقص أو مفيش نت')})};
+    return new Promise(function(ok){var q=indexedDB.deleteDatabase('acrow5db');q.onsuccess=q.onerror=q.onblocked=ok}).then(function(){start(html,ref,r)})})})})}).catch(function(e){var c=String(e&&(e.code||e.message)||e);
+ var m=/invalid-(login-)?credential|wrong-password|user-not-found|INVALID_LOGIN/i.test(c)?'الإيميل مش متضاف في Users أو الباسورد غير اللي هناك':
+ /operation-not-allowed|configuration-not-found/i.test(c)?'فعّل Email/Password في Authentication':
+ /permission|denied/i.test(c)?'راجع Rules ودوس Publish':
+ /atob|null/i.test(c)?'خانة key مش موجودة في Data':
+ /OperationError|DataError|key data/i.test(c)?'قيمة key غلط أو ناقصة':
+ /network|offline/i.test(c)?'مفيش نت':'خطأ تاني';
+ say('❌ '+m+' ['+c.slice(0,80)+']')})}
+var opened=false;function go(){if(!opened){opened=true;openApp()}}
+$('go').onclick=function(){say('لحظة...');auth.setPersistence($('rm').checked?P.LOCAL:P.NONE).then(function(){return login($('p').value)}).then(go).catch(function(){say('❌ الباسورد غلط أو مفيش نت')})};
+auth.onAuthStateChanged(function(u){if(u&&!$('p').value)go()});
 })();
