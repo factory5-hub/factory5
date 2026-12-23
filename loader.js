@@ -5,7 +5,7 @@ var ev=null;addEventListener('beforeinstallprompt',function(e){e.preventDefault(
 $('inst').onclick=function(){if(ev)ev.prompt();else alert('من قائمة المتصفح اختار «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»')};
 firebase.initializeApp(window.FB);var auth=firebase.auth();
 var appBytes=0;
-function getApp(){var U='app.enc?v=5';
+function getApp(){var U='app.enc?v=8';
  function net(){return fetch(U,{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('network app.enc '+r.status);
   var copy=r.clone();if(r.body&&r.body.getReader){var rd=copy.body.getReader();(function next(){rd.read().then(function(x){if(x.done)return;appBytes+=x.value.length;next()}).catch(function(){})})()}
   return r.arrayBuffer().then(function(b){appBytes=b.byteLength;caches.open('enc').then(function(c){return c.put(U,new Response(b))}).catch(function(){});return b})})}
@@ -331,5 +331,5 @@ $('gb').onclick=function(){say('لحظة...');var gp=new firebase.auth.GoogleAut
    return join?auth.createUserWithEmailAndPassword(mail,w.value).then(function(c){return firebase.database().ref().child('users/'+c.user.uid).set({name:name,phone:num,email:mail,status:'wait'})}):auth.signInWithEmailAndPassword(mail,w.value)})
   .then(function(){say('');proceed(auth.currentUser)}).catch(function(e){var c=(e&&e.code)||'';say('❌ '+(c==='noname'?'الاسم مش لاقيه، ادخل برقم التليفون':c==='dup'?'فيه أكتر من واحد بالاسم ده، ادخل برقم التليفون':/email-already/.test(c)?'الرقم ده متسجل قبل كده، ادخل بالباسورد':/network/.test(c)?'مفيش نت':join?'الطلب متبعتش ['+c+']':'البيانات أو الباسورد غلط'))})};
 })();
-auth.onAuthStateChanged(function(u){if(!u){gated=false;return}if(asked)proceed(u);else if(u.email!=='factory5@acrow.app')say('✅ الجهاز ده فاكرك. دوس «دخول» من غير ما تكتب حاجة')});
+auth.onAuthStateChanged(function(u){if(!u){gated=false;return}if(asked)proceed(u);else if(u.email!=='factory5@acrow.app'&&!['key','seeded','data'].forEach(function(k){firebase.database().ref().child(k).on('value',function(){},function(){})}))say('✅ الجهاز ده فاكرك. دوس «دخول» من غير ما تكتب حاجة')});
 })();
