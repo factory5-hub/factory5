@@ -29,6 +29,46 @@ function adminMenu(){var c=prompt('اكتب رمز الأدمن');if(!c)return;i
 function incUnlock(){var i=$('incPin'),m=$('incPinMsg');if(!i.value)return;m.textContent='لحظة...';
  okCode('incCode',i.value).then(function(ok){if(!ok){m.textContent='❌ الرمز غلط';return}m.textContent='';i.value='';INCUNL=true;incLockApply();$('p-inc').classList.remove('inclocked');incRender()}).catch(function(){m.textContent='مفيش نت'})}
 function lvOpen(){var i=$('lvPinIn'),m=$('lvPinMsg');if(!i.value)return;okCode('leaveCode',i.value).then(function(ok){i.value='';if(!ok){m.textContent='❌ الرمز غلط';return}m.textContent='';adminUntil=Infinity;$('leavePermissionReports').classList.remove('lvlocked');$('lvSecLock').style.display='none'}).catch(function(){m.textContent='مفيش نت'})}
+/* أرشيف الشهور (للأونر بس): Excel لأي شهر، ومسح حضوره وغيابه بالرمز */
+function arcRead(){var S={};try{S=JSON.parse(localStorage.getItem('acrow5'))||{}}catch(e){}return {w:S.w||[],a:S.a||[],b:S.b||[],S:S}}
+function arcXlsx(){return window.XLSX?Promise.resolve():new Promise(function(ok,no){var s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=ok;s.onerror=function(){s.remove();no()};document.head.appendChild(s)})}
+function arcSave(name,text){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();a.remove()}
+function archiveUI(){
+  if(ROLE!=='owner')return;var done={},now=new Date(),cur=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
+  var v=E('div',FULL,'',document.body);v.id='arcBox';E('button',BTN+';background:#1d4ed8','↩ رجوع',v).onclick=function(){v.remove()};
+  E('b','display:block;font-size:20px;margin:8px 0','🗂️ أرشيف الشهور',v);var list=E('div','','',v);
+  function month(x){return String((x&&(x.date||x.from))||'').slice(0,7)}
+  function draw(){list.textContent='';var d=arcRead(),n={};d.a.forEach(function(x){var m=month(x);if(!n[m])n[m]=[0,0];n[m][0]++});d.b.forEach(function(x){var m=month(x);if(!n[m])n[m]=[0,0];n[m][1]++});
+    var leaves=[];try{leaves=JSON.parse(localStorage.getItem('acrow5_leave_done_v1'))||[]}catch(e){}leaves.forEach(function(x){var m=month(x);if(!n[m])n[m]=[0,0]});
+    Object.keys(n).filter(function(m){return /^\d{4}-\d\d$/.test(m)}).sort().reverse().forEach(function(m){
+      var c=E('div','border:1px solid #ddd;border-radius:12px;padding:10px;margin-bottom:10px','',list);
+      E('b','display:block;font-size:18px',Number(m.slice(5))+' / '+m.slice(0,4),c);E('small','display:block;margin:4px 0','حضور: '+n[m][0]+' · غياب: '+n[m][1],c);
+      E('button',BTN+';background:#16834a','📊 تنزيل Excel',c).onclick=function(){excel(m)};
+      if(m<cur&&(n[m][0]||n[m][1]))E('button',BTN+';background:#c0272d','🗑️ مسح حضور وغياب الشهر',c).onclick=function(){wipe(m)}})}
+  function excel(m){arcXlsx().then(function(){
+      var d=arcRead(),w={};d.w.forEach(function(x){w[x.id]=x});
+      function row(x){var k=w[x.wid]||{};return [x.date,x.shift||'',k.num||k.sn||'',x.name||k.name||'',x.prof||k.prof||'',x.type||k.type||'']}
+      function by(p,q){return String(p[0]+p[3]).localeCompare(String(q[0]+q[3]),'ar')}
+      var H=['التاريخ','الوردية','الرقم','الاسم','المهنة','الفئة'],book=XLSX.utils.book_new();book.Workbook={Views:[{RTL:true}]};
+      function sheet(name,head,rows){var s=XLSX.utils.aoa_to_sheet([head].concat(rows));s['!cols']=head.map(function(h,i){return {wch:i===3?30:14}});XLSX.utils.book_append_sheet(book,s,name)}
+      sheet('الحضور',H.concat(['الحالة','إضافي','ساعات الإذن']),d.a.filter(function(x){return month(x)===m}).map(function(x){return row(x).concat([x.t||'',x.ot||'',x.permHours||''])}).sort(by));
+      sheet('الغياب',H,d.b.filter(function(x){return month(x)===m}).map(row).sort(by));
+      var L=[];try{L=JSON.parse(localStorage.getItem('acrow5_leave_done_v1'))||[]}catch(e){}
+      sheet('الإجازات',['من','إلى','الرقم','الاسم','النوع','الأيام'],L.filter(function(x){return month(x)===m}).map(function(x){return [x.from,x.to,x.no,x.name,x.type,x.days]}));
+      XLSX.writeFile(book,'حضور-مصنع5-'+m+'.xlsx');done[m]=true}).catch(function(){alert('مقدرتش أعمل ملف Excel، راجع النت')})}
+  function wipe(m){
+    if(!done[m]){alert('نزّل Excel الشهر ده الأول، وبعدين امسح.');return}
+    var c=prompt('المسح للأونر بالرمز. اكتب رمز الأدمن:');if(!c)return;
+    isAdmin(norm(c)).then(function(ok){if(!ok)return alert('❌ الرمز غلط');
+      var d=arcRead(),up={},back={a:[],b:[]};
+      ['a','b'].forEach(function(k){d[k].forEach(function(x){if(month(x)===m&&x.id){back[k].push(x);up[enc('acrow5')+'|'+k+'|'+enc(x.id)]=null}})});
+      if(!confirm('هيتمسح '+back.a.length+' حضور و'+back.b.length+' غياب لشهر '+m+' من كل الأجهزة. متأكد؟'))return;
+      arcSave('نسخة-قبل-مسح-'+m+'.json',JSON.stringify(back));
+      return firebase.database().ref().child('data').update(up).then(function(){
+        var S=arcRead().S;['a','b'].forEach(function(k){S[k]=(S[k]||[]).filter(function(x){return month(x)!==m})});
+        localStorage.setItem('acrow5',JSON.stringify(S));location.reload()})
+    }).catch(function(){alert('المسح فشل، راجع النت')})}
+  draw()}
 /* أرقام على المربعات من بره */
 var badgesOn=false;
 function badges(){
@@ -77,6 +117,7 @@ function tools(){badges();apprGuard();link();var fs=document.createElement('styl
  setInterval(function(){tile('fsCard','⛶','ملء الشاشة','تكبير العرض',function(){var d=document,e=d.documentElement;if(d.fullscreenElement)d.exitFullscreen();else if(e.requestFullscreen)e.requestFullscreen();else alert('ثبّت التطبيق علشان يفتح بملء الشاشة')});
   tile('whoCard','👤','مين عمل إيه','سجل الخطوات',function(){if(WHO)WHO.onclick()});
   if(ROLE==='owner')tile('joinCard','👥','طلبات الانضمام','قبول أو رفض',function(){if(BOSS)BOSS.onclick()});
+  if(ROLE==='owner')tile('arcCard','🗂️','أرشيف الشهور','Excel ومسح',archiveUI);
   tile('allCard','✅','اعتماد كل الإجازات','المعلّقة مرة واحدة',approveAll);
   tile('outCard','🚪','خروج','من البرنامج بس',function(){sessionStorage.removeItem('acrowWelcomeSeen');sessionStorage.removeItem('keepPlace');sessionStorage.removeItem('acSeen');location.reload()})},800)}
 var enc=function(k){return encodeURIComponent(k).replace(/\./g,'%2E')},dec=decodeURIComponent;
