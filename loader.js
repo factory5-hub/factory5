@@ -232,6 +232,8 @@ function E(t,css,txt,to){var e=document.createElement(t);e.style.cssText=css;if(
 var FULL='position:fixed;inset:0;z-index:2147483647;background:#fff;color:#111;overflow:auto;padding:16px;direction:rtl;font-family:sans-serif',
  BTN='display:block;width:100%;box-sizing:border-box;padding:14px;margin:8px 0;font-size:19px;border:0;border-radius:12px;background:#1c4fb8;color:#fff',
  INP='display:block;width:100%;box-sizing:border-box;padding:14px;margin:8px 0;font-size:19px;border:1px solid #888;border-radius:12px;background:#fff;color:#111';
+function nkey(t){return norm(t).toLowerCase().replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/[.#$\[\]\/]/g,'').replace(/\s+/g,' ')}
+function nameIndex(all){var o={};Object.keys(all).forEach(function(id){var x=all[id];if(x.status!=='ok'||!/@factory5\.users$/.test(x.email||''))return;var k=nkey(x.name||''),v=x.email.split('@')[0];if(k)o[k]=o[k]&&o[k]!==v?'dup':v});return o}
 function ekey(m){return m.trim().toLowerCase().replace(/\./g,',')}
 function enter(role,name,phone){ROLE=role;localStorage.setItem('acUser',JSON.stringify({name:name,phone:phone||''}));var x=document.getElementById('joinBox');if(x)x.remove();go()}
 function gate(u){
@@ -256,32 +258,34 @@ function bossUI(){
  var open=E('button','');BOSS=open;
  E('style','','@media print{#bossBtn{display:none!important}}',document.head);
  function fail(){alert('العملية فشلت، راجع النت أو Rules')}
- open.onclick=function(){
-  var v=E('div',FULL,'',document.body);E('button',BTN,'↩ رجوع',v).onclick=function(){db.child('users').off();v.remove()};
+ db.child('users').on('value',function(s){db.child('names').set(nameIndex(s.val()||{})).catch(function(){})});
+ open.onclick=function(){var list;
+  var v=E('div',FULL,'',document.body);E('button',BTN,'↩ رجوع',v).onclick=function(){db.child('users').off('value',list);v.remove()};
   E('b','font-size:20px','المستخدمين',v);var ul=E('div','','',v);
-  db.child('users').on('value',function(s){ul.textContent='';var all=s.val()||{};if(!s.exists())ul.textContent='لسه مفيش طلبات';
+  list=db.child('users').on('value',function(s){ul.textContent='';var all=s.val()||{};if(!s.exists())ul.textContent='لسه مفيش طلبات';
    Object.keys(all).forEach(function(id){var x=all[id],r=E('div','padding:10px;border-bottom:1px solid #ddd','',ul);
     E('div','',x.name+' - '+x.phone+' - '+x.email+' ('+({wait:'مستني',ok:'مقبول',stop:'موقوف'}[x.status]||x.status)+')',r);
     function act(t,c,st){E('button',BTN+';background:'+c,t,r).onclick=function(){db.child('users/'+id+'/status').set(st).catch(fail)}}if(x.status!=='ok')act('✅ قبول','#16834a','ok');if(x.status!=='stop')act(x.status==='ok'?'⛔ إيقاف':'❌ رفض','#c0272d','stop')})},fail);
  };
 }
-var gbtn=E('button',BTN,'الدخول بحساب جوجل');$('go').parentNode.insertBefore(gbtn,$('go').nextSibling);gbtn.type='button';
-gbtn.onclick=function(){say('لحظة...');var gp=new firebase.auth.GoogleAuthProvider();gp.setCustomParameters({prompt:'select_account'});auth.signInWithPopup(gp).catch(function(e){say('❌ الدخول بجوجل فشل: افتح اللينك من Chrome ['+((e&&e.code)||'')+']')})};
+$('gb').onclick=function(){say('لحظة...');var gp=new firebase.auth.GoogleAuthProvider();gp.setCustomParameters({prompt:'select_account'});auth.signInWithPopup(gp).catch(function(e){say('❌ الدخول بجوجل فشل: افتح اللينك من Chrome ['+((e&&e.code)||'')+']')})};
 $('go').onclick=function(){say('لحظة...');auth.setPersistence($('rm').checked?P.LOCAL:P.NONE).then(function(){return login($('p').value)}).then(go).catch(function(){say('❌ الباسورد غلط أو مفيش نت')})};
-$('p').placeholder='الباسورد القديم';
-/* دخول وطلب انضمام برقم التليفون وباسورد كل واحد */
+/* دخول بالاسم أو رقم التليفون + طلب انضمام */
 (function(){
- function f(ph,type){var i=E('input',INP,'',null);i.placeholder=ph;i.type=type;gbtn.parentNode.insertBefore(i,gbtn);return i}
- function btn(t,c){var b=E('button',BTN+';background:'+c,t,null);b.type='button';gbtn.parentNode.insertBefore(b,gbtn);return b}
- var n=f('الاسم','text'),p=f('رقم التليفون','tel'),w=f('الباسورد (6 على الأقل)','password'),ok=btn('دخول','#16834a'),sw=btn('🆕 طلب انضمام جديد','#c0272d'),join=false;
- n.style.display='none';gbtn.textContent='دخول الأونر بجوجل';gbtn.style.background='#666';
- sw.onclick=function(){join=!join;n.style.display=join?'block':'none';ok.textContent=join?'إرسال الطلب':'دخول';sw.textContent=join?'عندي حساب':'🆕 طلب انضمام جديد';say('')};
+ var join=false,n=$('nm'),p=$('ph'),w=$('pw'),ok=$('ok'),sw=$('sw');
+ $('helpBtn').onclick=function(){$('help').hidden=!$('help').hidden};
+ sw.onclick=function(){join=!join;$('login').classList.toggle('joining',join);
+  $('title').textContent=join?'طلب انضمام':'تسجيل الدخول';$('phl').textContent=join?'رقم تليفونك':'اسمك أو رقم تليفونك';
+  $('pwl').textContent=join?'اختار باسورد (8 على الأقل)':'الباسورد';ok.textContent=join?'إرسال الطلب':'دخول';sw.textContent=join?'رجوع':'طلب انضمام';n.value=p.value=w.value='';say('')};
  ok.onclick=function(){
-  var ph=p.value.replace(/[٠-٩]/g,function(c){return '٠١٢٣٤٥٦٧٨٩'.indexOf(c)}).replace(/\D/g,''),name=n.value.trim();
-  if(ph.length<10||w.value.length<6||(join&&!name)){say('اكتب '+(join?'الاسم و':'')+'رقم تليفون صح وباسورد 6 على الأقل');return}
-  var mail=ph+'@factory5.users';say('لحظة...');
-  (join?auth.createUserWithEmailAndPassword(mail,w.value).then(function(c){return firebase.database().ref().child('users/'+c.user.uid).set({name:name,phone:ph,email:mail,status:'wait'})}):auth.signInWithEmailAndPassword(mail,w.value))
-  .then(function(){say('')}).catch(function(e){var c=(e&&e.code)||'';say('❌ '+(/email-already/.test(c)?'الرقم ده متسجل قبل كده، ادخل بالباسورد':/network/.test(c)?'مفيش نت':join?'الطلب متبعتش ['+c+']':'الرقم أو الباسورد غلط'))})};
+  var raw=norm(p.value),ph=raw.replace(/\D/g,''),name=n.value.trim(),isPhone=/^[\d\s+\-]+$/.test(raw);
+  if(join){if(!name||!isPhone||ph.length<10||w.value.length<8){say('اكتب اسمك ورقم تليفون صح وباسورد 8 على الأقل');return}}
+  else if(!raw||!w.value||(isPhone&&ph.length<10)){say('اكتب اسمك أو رقم تليفونك والباسورد');return}
+  say('لحظة...');
+  var get=join||isPhone?Promise.resolve(ph):firebase.database().ref().child('names/'+nkey(raw)).get().then(function(s){var v=s.val();if(!v||v==='dup')throw {code:v?'dup':'noname'};return v},function(){throw {code:'noname'}});
+  get.then(function(num){var mail=num+'@factory5.users';
+   return join?auth.createUserWithEmailAndPassword(mail,w.value).then(function(c){return firebase.database().ref().child('users/'+c.user.uid).set({name:name,phone:num,email:mail,status:'wait'})}):auth.signInWithEmailAndPassword(mail,w.value)})
+  .then(function(){say('')}).catch(function(e){var c=(e&&e.code)||'';say('❌ '+(c==='noname'?'الاسم مش لاقيه، ادخل برقم التليفون':c==='dup'?'فيه أكتر من واحد بالاسم ده، ادخل برقم التليفون':/email-already/.test(c)?'الرقم ده متسجل قبل كده، ادخل بالباسورد':/network/.test(c)?'مفيش نت':join?'الطلب متبعتش ['+c+']':'البيانات أو الباسورد غلط'))})};
 })();
 auth.onAuthStateChanged(function(u){if(u&&!opened&&u.email!=='factory5@acrow.app'){gate(u);return}if(u&&!opened&&$('p')&&!$('p').value)u.getIdToken(true).then(go).catch(function(){auth.signOut();say('اكتب الباسورد')})});
 })();
