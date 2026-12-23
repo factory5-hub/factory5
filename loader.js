@@ -4,7 +4,7 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 var ev=null;addEventListener('beforeinstallprompt',function(e){e.preventDefault();ev=e});
 $('inst').onclick=function(){if(ev)ev.prompt();else alert('من قائمة المتصفح اختار «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»')};
 firebase.initializeApp(window.FB);var auth=firebase.auth();
-function getApp(){return caches.open('enc').then(function(c){return c.match('app.enc?v=2').then(function(h){if(h)return h;return fetch('app.enc?v=2').then(function(r){if(!r.ok)throw new Error('network');c.put('app.enc?v=2',r.clone());return r})})}).then(function(r){return r.arrayBuffer()})}
+function getApp(){return caches.open('enc').then(function(c){return c.match('app.enc?v=3').then(function(h){if(h)return h;return fetch('app.enc?v=3').then(function(r){if(!r.ok)throw new Error('network');c.put('app.enc?v=3',r.clone());return r})})}).then(function(r){return r.arrayBuffer()})}
 var early=getApp();early.catch(function(){});
 var adminUntil=0;
 function sha(t){return crypto.subtle.digest('SHA-256',new TextEncoder().encode('acrow|'+t)).then(function(b){return Array.from(new Uint8Array(b)).join('.')})}
@@ -50,7 +50,7 @@ function approveAll(){
  isAdmin(c).then(function(ok){if(!ok){alert('الرمز غلط');return}
   list.forEach(function(id){var b=[].filter.call(document.querySelectorAll(q),function(x){return x.dataset.id===id})[0];if(b){apprBulk=true;try{b.click()}finally{apprBulk=false}}});
   alert('تم اعتماد '+list.length+' طلب ✅')})}
-function tools(){apprGuard();link();var fs=document.createElement('style');fs.textContent='@media(min-width:901px){#acrowFull{right:calc(var(--ac-nav,250px) + 10px)!important}}';document.head.appendChild(fs);setInterval(lockAll,300);document.addEventListener('visibilitychange',function(){if(document.hidden)lockAll(true)});var st=document.createElement('style');st.textContent='#bulkOv label{background:#fff}#bulkOv label:nth-of-type(even){background:#cfe3ff}';document.head.appendChild(st);
+function tools(){apprGuard();link();var fs=document.createElement('style');fs.textContent='@media(min-width:901px){#acrowFull{right:calc(var(--ac-nav,250px) + 10px)!important}}#acrowFull .fp-card.bk:nth-of-type(even){background:#cfe3ff!important}';document.head.appendChild(fs);setInterval(lockAll,300);document.addEventListener('visibilitychange',function(){if(document.hidden)lockAll(true)});var st=document.createElement('style');st.textContent='#bulkOv label{background:#fff}#bulkOv label:nth-of-type(even){background:#cfe3ff}';document.head.appendChild(st);
  function tile(id,icon,title,sub,f){var l=document.querySelector('.accard[data-extra="leave"]');if(!l||$(id))return;var c=document.createElement('button');c.type='button';c.className='accard';c.id=id;c.innerHTML='<span class="ic" style="background:#0f766e">'+icon+'</span><span><b>'+title+'</b><small>'+sub+'</small></span>';c.onclick=f;l.parentNode.appendChild(c)}
  setInterval(function(){tile('fsCard','⛶','ملء الشاشة','تكبير العرض',function(){var d=document,e=d.documentElement;if(d.fullscreenElement)d.exitFullscreen();else if(e.requestFullscreen)e.requestFullscreen();else alert('ثبّت التطبيق علشان يفتح بملء الشاشة')});
   tile('whoCard','👤','مين عمل إيه','سجل الخطوات',function(){if(WHO)WHO.onclick()});
@@ -309,5 +309,5 @@ $('gb').onclick=function(){say('لحظة...');var gp=new firebase.auth.GoogleAut
    return join?auth.createUserWithEmailAndPassword(mail,w.value).then(function(c){return firebase.database().ref().child('users/'+c.user.uid).set({name:name,phone:num,email:mail,status:'wait'})}):auth.signInWithEmailAndPassword(mail,w.value)})
   .then(function(){say('');proceed(auth.currentUser)}).catch(function(e){var c=(e&&e.code)||'';say('❌ '+(c==='noname'?'الاسم مش لاقيه، ادخل برقم التليفون':c==='dup'?'فيه أكتر من واحد بالاسم ده، ادخل برقم التليفون':/email-already/.test(c)?'الرقم ده متسجل قبل كده، ادخل بالباسورد':/network/.test(c)?'مفيش نت':join?'الطلب متبعتش ['+c+']':'البيانات أو الباسورد غلط'))})};
 })();
-auth.onAuthStateChanged(function(u){if(!u){gated=false;return}if(asked)proceed(u)});
+auth.onAuthStateChanged(function(u){if(!u){gated=false;return}if(asked)proceed(u);else if(u.email!=='factory5@acrow.app')say('✅ الجهاز ده فاكرك. دوس «دخول» من غير ما تكتب حاجة')});
 })();
