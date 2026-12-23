@@ -178,8 +178,26 @@ function whoUI(ref){
  var b=el('button','position:fixed;top:8px;left:8px;z-index:2147483000;padding:8px 12px;border:0;border-radius:16px;background:#111827;color:#fff;font-size:14px','');WHO=b;
  b.onclick=function(){var v=el('div',full,'',document.body);v.id='whoLog';el('button',btn,'↩ رجوع',v).onclick=function(){v.remove()};
   var m=el('div','','⏳ بيحمل...',v);
-  ref.child('log').limitToLast(300).get().then(function(s){var a=Object.values(s.val()||{}).reverse();m.textContent=a.length?'':'لسه مفيش خطوات متسجلة';
-   a.forEach(function(x){var r=el('div','padding:10px;border-bottom:1px solid #ddd','',m);el('b','display:block;color:#1c4fb8',x.by+' - '+x.phone,r);el('span','display:block',x.what,r);el('small','color:#666',new Date(x.t).toLocaleString('ar-EG'),r)})})
+  function hidden(){return parse(localStorage.getItem('acLogHide'))||{}}
+  function setHidden(h){localStorage.setItem('acLogHide',JSON.stringify(h))}
+  ref.child('log').limitToLast(1000).get().then(function(s){
+   var me=(firebase.auth().currentUser||{}).uid,people={};
+   Object.values(s.val()||{}).reverse().forEach(function(x){var id=x.by+'|'+(x.phone||''),g=people[id]=people[id]||{id:id,name:x.by,phone:x.phone||'',list:[]};g.list.push(x);if(ROLE==='owner'&&x.uid===me)g.owner=true});
+   function seen(g){var t=ROLE==='owner'?hidden()[g.id]||0:0;return g.list.filter(function(x){return x.t>t})}
+   function home(){m.textContent='';var ids=Object.keys(people);if(!ids.length){m.textContent='لسه مفيش خطوات متسجلة';return}
+    var grid=el('div','display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px','',m);
+    ids.forEach(function(id){var g=people[id],c=el('button','padding:16px 8px;border:1px solid #ddd;border-radius:14px;background:#f3f6ff;color:#111','',grid);
+     el('span','display:block;font-size:34px',g.owner?'👑':'👤',c);el('b','display:block;font-size:18px',g.name,c);el('small','display:block;color:#666',(g.phone?g.phone+' - ':'')+seen(g).length+' خطوة',c);
+     c.onclick=function(){person(g)}})}
+   function person(g){m.textContent='';el('button',btn+';background:#666','👥 كل الأسماء',m).onclick=home;
+    el('b','display:block;font-size:20px;margin:8px 0',g.name+(g.phone?' - '+g.phone:''),m);
+    var a=seen(g);
+    if(ROLE==='owner'){
+     if(a.length)el('button',btn+';background:#c0272d','🧹 مسح من العرض',m).onclick=function(){var h=hidden();h[g.id]=a.reduce(function(t,x){return Math.max(t,x.t)},0);setHidden(h);person(g)};
+     if(a.length<g.list.length)el('button',btn+';background:#16834a','↩ رجّع اللي اتمسح من العرض',m).onclick=function(){var h=hidden();delete h[g.id];setHidden(h);person(g)}}
+    if(!a.length)el('div','padding:10px','مفيش خطوات ظاهرة',m);
+    a.forEach(function(x){var r=el('div','padding:10px;border-bottom:1px solid #ddd','',m);el('span','display:block',x.what,r);el('small','color:#666',new Date(x.t).toLocaleString('ar-EG'),r)})}
+   home()})
   .catch(function(){m.textContent='❌ مقدرتش أقرا السجل: راجع النت أو Rules في Firebase'})}
 }
 function start(html,ref,first){APPHTML=html;html=extras(lockWelcome(holdName(splitBulk(html))));
