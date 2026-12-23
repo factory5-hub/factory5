@@ -4,7 +4,12 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 var ev=null;addEventListener('beforeinstallprompt',function(e){e.preventDefault();ev=e});
 $('inst').onclick=function(){if(ev)ev.prompt();else alert('من قائمة المتصفح اختار «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»')};
 firebase.initializeApp(window.FB);var auth=firebase.auth();
-function getApp(){return caches.open('enc').then(function(c){return c.match('app.enc?v=5').then(function(h){if(h)return h;return fetch('app.enc?v=5').then(function(r){if(!r.ok)throw new Error('network');c.put('app.enc?v=5',r.clone());return r})})}).then(function(r){return r.arrayBuffer()})}
+var appBytes=0;
+function getApp(){var U='app.enc?v=5';
+ function net(){return fetch(U,{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('network app.enc '+r.status);
+  var copy=r.clone();if(r.body&&r.body.getReader){var rd=copy.body.getReader();(function next(){rd.read().then(function(x){if(x.done)return;appBytes+=x.value.length;next()}).catch(function(){})})()}
+  return r.arrayBuffer().then(function(b){appBytes=b.byteLength;caches.open('enc').then(function(c){return c.put(U,new Response(b))}).catch(function(){});return b})})}
+ return caches.open('enc').then(function(c){return c.match(U)}).then(function(h){return h?h.arrayBuffer().then(function(b){appBytes=b.byteLength;return b}):net()},net)}
 var early=getApp();early.catch(function(){});
 var adminUntil=0;
 function sha(t){return crypto.subtle.digest('SHA-256',new TextEncoder().encode('acrow|'+t)).then(function(b){return Array.from(new Uint8Array(b)).join('.')})}
@@ -244,9 +249,9 @@ function start(html,ref,first){APPHTML=html;html=extras(lockWelcome(holdName(spl
  else setTimeout(function(){bar('⬆️ ارفع بيانات الجهاز ده (أول مرة بس)',function(){
   if(!confirm('استعدت نسختك الكاملة هنا؟ البيانات دي هتبقى بيانات الكل'))return;
   var f=flat(),u={seeded:true,data:f};ref.update(u).then(function(){location.reload()}).catch(function(){alert('فشل الرفع')})})},4000)}
-function openApp(){var t0=Date.now(),step='بيحمل';var tm=setInterval(function(){if($('m'))say('⏳ '+step+'... '+Math.round((Date.now()-t0)/1000)+' ثانية');else clearInterval(tm)},500);
+function openApp(){var t0=Date.now(),step='بيحمل';var got={file:false,key:false,seeded:false,data:false},mark=function(v){return v?'✅':'⏳'};var tm=setInterval(function(){if($('m'))say('⏳ '+step+'... '+Math.round((Date.now()-t0)/1000)+' ثانية | الملف '+mark(got.file)+' '+(appBytes/1048576).toFixed(1)+' ميجا | المفتاح '+mark(got.key)+' | الإعداد '+mark(got.seeded)+' | البيانات '+mark(got.data));else clearInterval(tm)},500);
  var ref=firebase.database().ref();
- var dataP=ref.child('data').get();dataP.catch(function(){});early.then(function(){step='بيحمل البيانات'});return Promise.all([ref.child('key').get(),ref.child('seeded').get(),early]).then(function(a){
+ var dataP=ref.child('data').get();dataP.then(function(){got.data=true}).catch(function(){});early.then(function(){got.file=true}).catch(function(){});early.then(function(){step='بيحمل البيانات'});return Promise.all([ref.child('key').get().then(function(x){got.key=true;return x}),ref.child('seeded').get().then(function(x){got.seeded=true;return x}),early]).then(function(a){
   var raw=Uint8Array.from(atob(a[0].val()),function(c){return c.charCodeAt(0)}),buf=new Uint8Array(a[2]);
   return crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']).then(function(k){return crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},k,buf.slice(12))}).then(function(pl){
    var z=new Uint8Array(pl),done=(z[0]===31&&z[1]===139)?new Response(new Blob([pl]).stream().pipeThrough(new DecompressionStream('gzip'))).text():Promise.resolve(new TextDecoder().decode(pl));return done.then(function(html){
