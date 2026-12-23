@@ -256,7 +256,7 @@ function bossUI(){
 var gbtn=E('button',BTN,'الدخول بحساب جوجل');$('go').parentNode.insertBefore(gbtn,$('go').nextSibling);gbtn.type='button';
 gbtn.onclick=function(){say('لحظة...');var gp=new firebase.auth.GoogleAuthProvider();gp.setCustomParameters({prompt:'select_account'});auth.signInWithPopup(gp).catch(function(e){say('❌ الدخول بجوجل فشل: افتح اللينك من Chrome ['+((e&&e.code)||'')+']')})};
 $('go').onclick=function(){say('لحظة...');auth.setPersistence($('rm').checked?P.LOCAL:P.NONE).then(function(){return login($('p').value)}).then(go).catch(function(){say('❌ الباسورد غلط أو مفيش نت')})};
-[].forEach.call($('go').parentNode.children,function(c){if(c!==gbtn&&c.id!=='m'&&c.id!=='inst'&&!/^H/.test(c.tagName))c.style.display='none'});
+$('p').placeholder='الباسورد القديم';
 /* دخول وطلب انضمام برقم التليفون وباسورد كل واحد */
 (function(){
  function f(ph,type){var i=E('input',INP,'',null);i.placeholder=ph;i.type=type;gbtn.parentNode.insertBefore(i,gbtn);return i}
@@ -271,5 +271,5 @@ $('go').onclick=function(){say('لحظة...');auth.setPersistence($('rm').checke
   (join?auth.createUserWithEmailAndPassword(mail,w.value).then(function(c){return firebase.database().ref().child('users/'+c.user.uid).set({name:name,phone:ph,email:mail,status:'wait'})}):auth.signInWithEmailAndPassword(mail,w.value))
   .then(function(){say('')}).catch(function(e){var c=(e&&e.code)||'';say('❌ '+(/email-already/.test(c)?'الرقم ده متسجل قبل كده، ادخل بالباسورد':/network/.test(c)?'مفيش نت':join?'الطلب متبعتش ['+c+']':'الرقم أو الباسورد غلط'))})};
 })();
-auth.onAuthStateChanged(function(u){if(u&&u.email==='factory5@acrow.app'){auth.signOut();return}if(u&&!opened){gate(u);return}if(u&&!opened&&$('p')&&!$('p').value)u.getIdToken(true).then(go).catch(function(){try{localStorage.removeItem('acUser')}catch(e){}auth.signOut();say('الباسورد اتغير، اكتب الجديد')})});
+auth.onAuthStateChanged(function(u){if(u&&!opened&&u.email!=='factory5@acrow.app'){gate(u);return}if(u&&!opened&&$('p')&&!$('p').value)u.getIdToken(true).then(go).catch(function(){auth.signOut();say('اكتب الباسورد')})});
 })();
