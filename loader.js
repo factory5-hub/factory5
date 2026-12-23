@@ -4,7 +4,7 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 var ev=null;addEventListener('beforeinstallprompt',function(e){e.preventDefault();ev=e});
 $('inst').onclick=function(){if(ev)ev.prompt();else alert('من قائمة المتصفح اختار «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»')};
 firebase.initializeApp(window.FB);var auth=firebase.auth();
-function getApp(){return caches.open('enc').then(function(c){return c.match('app.enc?v=3').then(function(h){if(h)return h;return fetch('app.enc?v=3').then(function(r){if(!r.ok)throw new Error('network');c.put('app.enc?v=3',r.clone());return r})})}).then(function(r){return r.arrayBuffer()})}
+function getApp(){return caches.open('enc').then(function(c){return c.match('app.enc?v=4').then(function(h){if(h)return h;return fetch('app.enc?v=4').then(function(r){if(!r.ok)throw new Error('network');c.put('app.enc?v=4',r.clone());return r})})}).then(function(r){return r.arrayBuffer()})}
 var early=getApp();early.catch(function(){});
 var adminUntil=0;
 function sha(t){return crypto.subtle.digest('SHA-256',new TextEncoder().encode('acrow|'+t)).then(function(b){return Array.from(new Uint8Array(b)).join('.')})}
@@ -24,6 +24,23 @@ function adminMenu(){var c=prompt('اكتب رمز الأدمن');if(!c)return;i
 function incUnlock(){var i=$('incPin'),m=$('incPinMsg');if(!i.value)return;m.textContent='لحظة...';
  okCode('incCode',i.value).then(function(ok){if(!ok){m.textContent='❌ الرمز غلط';return}m.textContent='';i.value='';INCUNL=true;incLockApply();$('p-inc').classList.remove('inclocked');incRender()}).catch(function(){m.textContent='مفيش نت'})}
 function lvOpen(){var i=$('lvPinIn'),m=$('lvPinMsg');if(!i.value)return;okCode('leaveCode',i.value).then(function(ok){i.value='';if(!ok){m.textContent='❌ الرمز غلط';return}m.textContent='';adminUntil=Infinity;$('leavePermissionReports').classList.remove('lvlocked');$('lvSecLock').style.display='none'}).catch(function(){m.textContent='مفيش نت'})}
+/* أرقام على المربعات من بره */
+var badgesOn=false;
+function badges(){
+  if(badgesOn)return;badgesOn=true;
+  var db=firebase.database().ref(),wait=0,log=[];
+  if(!localStorage.getItem('acWhoSeen'))localStorage.setItem('acWhoSeen',String(Date.now()));
+  var st=document.createElement('style');st.textContent='.accard.acHas{position:relative!important}.acNum{position:absolute;top:4px;left:4px;min-width:32px;height:28px;padding:0 8px;box-sizing:border-box;border-radius:14px;background:#c0272d;color:#fff;font:900 16px/28px system-ui,Arial,sans-serif;text-align:center;box-shadow:0 2px 6px #0004;pointer-events:none}';document.head.appendChild(st);
+  function put(sel,n){document.querySelectorAll(sel).forEach(function(c){var b=c.querySelector('.acNum');if(!n){if(b)b.remove();return}if(!b){b=document.createElement('span');b.className='acNum';c.appendChild(b);c.classList.add('acHas')}if(b.textContent!==String(n))b.textContent=n})}
+  function draw(){var rows=[];try{rows=JSON.parse(localStorage.getItem('acrow5_leave_preview_v1')||'[]')}catch(e){}
+    put('.accard[data-extra="approve"],#allCard',rows.filter(function(r){return r&&r.status==='pending'}).length);
+    put('#joinCard',ROLE==='owner'?wait:0);
+    var seen=+localStorage.getItem('acWhoSeen')||0,me=(firebase.auth().currentUser||{}).uid,p={};
+    log.forEach(function(x){if(x&&x.t>seen&&x.uid!==me)p[x.by+'|'+(x.phone||'')]=1});put('#whoCard',Object.keys(p).length)}
+  if(ROLE==='owner')db.child('users').on('value',function(s){wait=Object.values(s.val()||{}).filter(function(u){return u.status==='wait'}).length;draw()});
+  db.child('log').limitToLast(100).on('value',function(s){log=Object.values(s.val()||{});draw()});
+  addEventListener('click',function(e){if(e.target.closest&&e.target.closest('#whoCard')){localStorage.setItem('acWhoSeen',String(Date.now()));draw()}},true);
+  setInterval(draw,2000)}
 /* اعتماد/رفض الإجازات للأدمن بس */
 var apprUntil=0,apprBulk=false;
 function apprGuard(){
@@ -50,7 +67,7 @@ function approveAll(){
  isAdmin(c).then(function(ok){if(!ok){alert('الرمز غلط');return}
   list.forEach(function(id){var b=[].filter.call(document.querySelectorAll(q),function(x){return x.dataset.id===id})[0];if(b){apprBulk=true;try{b.click()}finally{apprBulk=false}}});
   alert('تم اعتماد '+list.length+' طلب ✅')})}
-function tools(){apprGuard();link();var fs=document.createElement('style');fs.textContent='@media(min-width:901px){#acrowFull{right:calc(var(--ac-nav,250px) + 10px)!important}}#acrowFull .fp-card.bk:nth-of-type(even){background:#cfe3ff!important}';document.head.appendChild(fs);setInterval(lockAll,300);document.addEventListener('visibilitychange',function(){if(document.hidden)lockAll(true)});var st=document.createElement('style');st.textContent='#bulkOv label{background:#fff}#bulkOv label:nth-of-type(even){background:#cfe3ff}';document.head.appendChild(st);
+function tools(){badges();apprGuard();link();var fs=document.createElement('style');fs.textContent='@media(min-width:901px){#acrowFull{right:calc(var(--ac-nav,250px) + 10px)!important}}#acrowFull .fp-card.bk:nth-of-type(even){background:#cfe3ff!important}';document.head.appendChild(fs);setInterval(lockAll,300);document.addEventListener('visibilitychange',function(){if(document.hidden)lockAll(true)});var st=document.createElement('style');st.textContent='#bulkOv label{background:#fff}#bulkOv label:nth-of-type(even){background:#cfe3ff}';document.head.appendChild(st);
  function tile(id,icon,title,sub,f){var l=document.querySelector('.accard[data-extra="leave"]');if(!l||$(id))return;var c=document.createElement('button');c.type='button';c.className='accard';c.id=id;c.innerHTML='<span class="ic" style="background:#0f766e">'+icon+'</span><span><b>'+title+'</b><small>'+sub+'</small></span>';c.onclick=f;l.parentNode.appendChild(c)}
  setInterval(function(){tile('fsCard','⛶','ملء الشاشة','تكبير العرض',function(){var d=document,e=d.documentElement;if(d.fullscreenElement)d.exitFullscreen();else if(e.requestFullscreen)e.requestFullscreen();else alert('ثبّت التطبيق علشان يفتح بملء الشاشة')});
   tile('whoCard','👤','مين عمل إيه','سجل الخطوات',function(){if(WHO)WHO.onclick()});
