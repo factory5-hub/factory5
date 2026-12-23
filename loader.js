@@ -4,7 +4,7 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 var ev=null;addEventListener('beforeinstallprompt',function(e){e.preventDefault();ev=e});
 $('inst').onclick=function(){if(ev)ev.prompt();else alert('من قائمة المتصفح اختار «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»')};
 firebase.initializeApp(window.FB);var auth=firebase.auth();
-function getApp(){return caches.open('enc').then(function(c){return c.match('app.enc?v=4').then(function(h){if(h)return h;return fetch('app.enc?v=4').then(function(r){if(!r.ok)throw new Error('network');c.put('app.enc?v=4',r.clone());return r})})}).then(function(r){return r.arrayBuffer()})}
+function getApp(){return caches.open('enc').then(function(c){return c.match('app.enc?v=5').then(function(h){if(h)return h;return fetch('app.enc?v=5').then(function(r){if(!r.ok)throw new Error('network');c.put('app.enc?v=5',r.clone());return r})})}).then(function(r){return r.arrayBuffer()})}
 var early=getApp();early.catch(function(){});
 var adminUntil=0;
 function sha(t){return crypto.subtle.digest('SHA-256',new TextEncoder().encode('acrow|'+t)).then(function(b){return Array.from(new Uint8Array(b)).join('.')})}
