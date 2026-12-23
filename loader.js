@@ -158,7 +158,7 @@ function logChanges(ref,d,old){
   (n||[]).forEach(function(r){if(!r||r.id==null)return;var x=m[r.id];delete m[r.id];if(!x||JSON.stringify(x)!==JSON.stringify(r))add(label,r,x)});
   Object.keys(m).forEach(function(i){add(label,null,m[i])})});
  if(out.length>20)out=out.slice(0,20).concat('و '+(out.length-20)+' خطوة كمان');
- out.forEach(function(w){ref.child('log').push({t:Date.now(),by:u.name,phone:u.phone,what:w}).catch(function(){})})}
+ out.forEach(function(w){ref.child('log').push({t:Date.now(),uid:(typeof firebase!=='undefined'&&firebase.auth().currentUser||{}).uid||'',by:u.name,phone:u.phone,what:w}).catch(function(){})})}
 function whoUI(ref){
  function el(t,css,txt,to){var e=document.createElement(t);e.style.cssText=css;if(txt)e.textContent=txt;if(to)to.appendChild(e);return e}
  var full='position:fixed;inset:0;z-index:2147483647;background:#fff;color:#111;overflow:auto;padding:16px;direction:rtl;font-family:sans-serif';
@@ -179,7 +179,7 @@ function whoUI(ref){
 function start(html,ref,first){APPHTML=html;html=extras(lockWelcome(holdName(splitBulk(html))));
  var shadow=first||{},seeded=!!first;
  function push(){var d=diff(flat(),shadow);var k=Object.keys(d);if(!k.length)return;logChanges(ref,d,shadow);var u={};k.forEach(function(x){u['data/'+x]=d[x];if(d[x]===null)delete shadow[x];else shadow[x]=d[x]});ref.update(u).catch(function(){bar('⚠️ الحفظ على النت فشل',push)})}
- document.open();document.write(html);document.close();var wc=document.createElement('style');wc.textContent='@media (min-width:800px) and (orientation:landscape){#acrowWelcome{width:520px!important;max-width:520px!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important;overflow:auto!important;box-shadow:0 0 0 100vmax #02408f}#acrowWelcome img{max-width:100%!important}}';document.head.appendChild(wc);setTimeout(function(){tools();keep();whoUI(ref)},1500);
+ document.open();document.write(html);document.close();var wc=document.createElement('style');wc.textContent='@media (min-width:800px) and (orientation:landscape){#acrowWelcome{width:520px!important;max-width:520px!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important;overflow:auto!important;box-shadow:0 0 0 100vmax #02408f}#acrowWelcome img{max-width:100%!important}}';document.head.appendChild(wc);setTimeout(function(){tools();keep();whoUI(ref);bossUI()},1500);
  
  var ready=false,latest=null;
  function live(ch){apply(ch);var M={w:workers,a:att,p:pend,b:absn};
@@ -212,6 +212,52 @@ function openApp(){var t0=Date.now(),step='بيحمل';var tm=setInterval(functi
  /network|offline/i.test(c)?'مفيش نت':'خطأ تاني';
  say('❌ '+m+' ['+c.slice(0,80)+']')})}
 var opened=false;function go(){if(!opened){opened=true;openApp()}}
+/* الأونر والأدمن وطلبات الانضمام بحساب جوجل (الحماية الحقيقية في Rules) */
+var OWNER='kareemabdou07@gmail.com',ROLE='';
+function E(t,css,txt,to){var e=document.createElement(t);e.style.cssText=css;if(txt)e.textContent=txt;if(to)to.appendChild(e);return e}
+var FULL='position:fixed;inset:0;z-index:2147483647;background:#fff;color:#111;overflow:auto;padding:16px;direction:rtl;font-family:sans-serif',
+ BTN='display:block;width:100%;box-sizing:border-box;padding:14px;margin:8px 0;font-size:19px;border:0;border-radius:12px;background:#1c4fb8;color:#fff',
+ INP='display:block;width:100%;box-sizing:border-box;padding:14px;margin:8px 0;font-size:19px;border:1px solid #888;border-radius:12px;background:#fff;color:#111';
+function ekey(m){return m.trim().toLowerCase().replace(/\./g,',')}
+function enter(role,name,phone){ROLE=role;localStorage.setItem('acUser',JSON.stringify({name:name,phone:phone||''}));var x=document.getElementById('joinBox');if(x)x.remove();go()}
+function gate(u){
+ var db=firebase.database().ref(),me=db.child('users/'+u.uid),name=u.displayName||u.email;
+ if(u.email===OWNER)return enter('owner',name);
+ db.child('admins/'+ekey(u.email)).get().then(function(a){
+  if(a.exists())return enter('admin',name);
+  me.on('value',function(s){var v=s.val();
+   if(v&&v.status==='ok'){if(!opened)enter('user',v.name,v.phone);return}
+   if(opened){location.reload();return}
+   var old=document.getElementById('joinBox');if(old)old.remove();
+   var b=E('div',FULL,'',document.body);b.id='joinBox';
+   if(v){E('b','font-size:22px',v.status==='wait'?'⏳ طلبك اتبعت، مستني القبول':'⛔ حسابك موقوف',b)}
+   else{E('b','font-size:22px','طلب انضمام',b);var n=E('input',INP,'',b);n.placeholder='الاسم';n.value=u.displayName||'';
+    var p=E('input',INP,'',b);p.placeholder='رقم التليفون';p.type='tel';
+    E('button',BTN,'إرسال الطلب',b).onclick=function(){if(!n.value.trim()||!p.value.trim()){alert('اكتب الاسم والرقم');return}
+     me.set({name:n.value.trim(),phone:p.value.trim(),email:u.email,status:'wait'}).catch(function(){alert('الطلب متبعتش، راجع النت أو Rules')})}}
+   E('button',BTN+';background:#666','خروج',b).onclick=function(){auth.signOut().then(function(){location.reload()})}})
+ }).catch(function(){say('❌ مقدرتش أتأكد من الحساب، راجع النت أو Rules')})}
+function bossUI(){
+ if(ROLE!=='owner'&&ROLE!=='admin')return;
+ var db=firebase.database().ref();
+ var open=E('button','position:fixed;top:48px;left:8px;z-index:2147483000;padding:8px 12px;border:0;border-radius:16px;background:#c0272d;color:#fff;font-size:14px','👥 الطلبات',document.body);open.id='bossBtn';
+ E('style','','@media print{#bossBtn{display:none!important}}',document.head);
+ function fail(){alert('العملية فشلت، راجع النت أو Rules')}
+ open.onclick=function(){
+  var v=E('div',FULL,'',document.body);E('button',BTN,'↩ رجوع',v).onclick=function(){db.child('users').off();db.child('admins').off();v.remove()};
+  E('b','font-size:20px','المستخدمين',v);var ul=E('div','','',v);
+  db.child('users').on('value',function(s){ul.textContent='';var all=s.val()||{};if(!s.exists())ul.textContent='لسه مفيش طلبات';
+   Object.keys(all).forEach(function(id){var x=all[id],r=E('div','padding:10px;border-bottom:1px solid #ddd','',ul);
+    E('div','',x.name+' - '+x.phone+' - '+x.email+' ('+({wait:'مستني',ok:'مقبول',stop:'موقوف'}[x.status]||x.status)+')',r);
+    var ok=x.status!=='ok';E('button',BTN+';background:'+(ok?'#16834a':'#c0272d'),ok?'قبول':'إيقاف',r).onclick=function(){db.child('users/'+id+'/status').set(ok?'ok':'stop').catch(fail)}})},fail);
+  if(ROLE!=='owner')return;
+  E('b','display:block;font-size:20px;margin-top:20px','الأدمن',v);var m=E('input',INP,'',v);m.placeholder='إيميل جوجل للأدمن';m.type='email';
+  E('button',BTN,'➕ إضافة أدمن',v).onclick=function(){if(m.value.indexOf('@')<0){alert('اكتب الإيميل');return}db.child('admins/'+ekey(m.value)).set(true).then(function(){m.value=''}).catch(fail)};
+  var al=E('div','','',v);
+  db.child('admins').on('value',function(s){al.textContent='';Object.keys(s.val()||{}).forEach(function(k){E('button',BTN+';background:#666','🗑 شيل '+k.replace(/,/g,'.'),al).onclick=function(){if(confirm('تشيل الأدمن؟'))db.child('admins/'+k).remove().catch(fail)}})},fail)}
+}
+var gbtn=E('button',BTN,'الدخول بحساب جوجل');$('go').parentNode.insertBefore(gbtn,$('go').nextSibling);gbtn.type='button';
+gbtn.onclick=function(){say('لحظة...');auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(function(e){say('❌ الدخول بجوجل فشل: افتح اللينك من Chrome ['+((e&&e.code)||'')+']')})};
 $('go').onclick=function(){say('لحظة...');auth.setPersistence($('rm').checked?P.LOCAL:P.NONE).then(function(){return login($('p').value)}).then(go).catch(function(){say('❌ الباسورد غلط أو مفيش نت')})};
-auth.onAuthStateChanged(function(u){if(u&&!opened&&$('p')&&!$('p').value)u.getIdToken(true).then(go).catch(function(){try{localStorage.removeItem('acUser')}catch(e){}auth.signOut();say('الباسورد اتغير، اكتب الجديد')})});
+auth.onAuthStateChanged(function(u){if(u&&!opened&&u.email!=='factory5@acrow.app'){gate(u);return}if(u&&!opened&&$('p')&&!$('p').value)u.getIdToken(true).then(go).catch(function(){try{localStorage.removeItem('acUser')}catch(e){}auth.signOut();say('الباسورد اتغير، اكتب الجديد')})});
 })();
