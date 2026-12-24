@@ -31,7 +31,7 @@ function incUnlock(){var i=$('incPin'),m=$('incPinMsg');if(!i.value)return;m.tex
 function lvOpen(){var i=$('lvPinIn'),m=$('lvPinMsg');if(!i.value)return;okCode('leaveCode',i.value).then(function(ok){i.value='';if(!ok){m.textContent='❌ الرمز غلط';return}m.textContent='';adminUntil=Infinity;$('leavePermissionReports').classList.remove('lvlocked');$('lvSecLock').style.display='none'}).catch(function(){m.textContent='مفيش نت'})}
 /* أرشيف الشهور (للأونر بس): Excel لأي شهر، ومسح حضوره وغيابه بالرمز */
 function arcRead(){var S={};try{S=JSON.parse(localStorage.getItem('acrow5'))||{}}catch(e){}return {w:S.w||[],a:S.a||[],b:S.b||[],S:S}}
-function arcXlsx(){return window.XLSX?Promise.resolve():new Promise(function(ok,no){var s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=ok;s.onerror=function(){s.remove();no()};document.head.appendChild(s)})}
+function arcLib(){return window.ExcelJS?Promise.resolve():new Promise(function(ok,no){var s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';s.onload=ok;s.onerror=function(){s.remove();no()};document.head.appendChild(s)})}
 function arcSave(name,text){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();a.remove()}
 function archiveUI(){
   if(ROLE!=='owner')return;var done={},now=new Date(),cur=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
@@ -45,17 +45,38 @@ function archiveUI(){
       E('b','display:block;font-size:18px',Number(m.slice(5))+' / '+m.slice(0,4),c);E('small','display:block;margin:4px 0','حضور: '+n[m][0]+' · غياب: '+n[m][1],c);
       E('button',BTN+';background:#16834a','📊 تنزيل Excel',c).onclick=function(){excel(m)};
       if(m<cur&&(n[m][0]||n[m][1]))E('button',BTN+';background:#c0272d','🗑️ مسح حضور وغياب الشهر',c).onclick=function(){wipe(m)}})}
-  function excel(m){arcXlsx().then(function(){
-      var d=arcRead(),w={};d.w.forEach(function(x){w[x.id]=x});
-      function row(x){var k=w[x.wid]||{};return [x.date,x.shift||'',k.num||k.sn||'',x.name||k.name||'',x.prof||k.prof||'',x.type||k.type||'']}
-      function by(p,q){return String(p[0]+p[3]).localeCompare(String(q[0]+q[3]),'ar')}
-      var H=['التاريخ','الوردية','الرقم','الاسم','المهنة','الفئة'],book=XLSX.utils.book_new();book.Workbook={Views:[{RTL:true}]};
-      function sheet(name,head,rows){var s=XLSX.utils.aoa_to_sheet([head].concat(rows));s['!cols']=head.map(function(h,i){return {wch:i===3?30:14}});XLSX.utils.book_append_sheet(book,s,name)}
-      sheet('الحضور',H.concat(['الحالة','إضافي','ساعات الإذن']),d.a.filter(function(x){return month(x)===m}).map(function(x){return row(x).concat([x.t||'',x.ot||'',x.permHours||''])}).sort(by));
-      sheet('الغياب',H,d.b.filter(function(x){return month(x)===m}).map(row).sort(by));
-      var L=[];try{L=JSON.parse(localStorage.getItem('acrow5_leave_done_v1'))||[]}catch(e){}
-      sheet('الإجازات',['من','إلى','الرقم','الاسم','النوع','الأيام'],L.filter(function(x){return month(x)===m}).map(function(x){return [x.from,x.to,x.no,x.name,x.type,x.days]}));
-      XLSX.writeFile(book,'حضور-مصنع5-'+m+'.xlsx');done[m]=true}).catch(function(){alert('مقدرتش أعمل ملف Excel، راجع النت')})}
+  function excel(m){arcLib().then(function(){
+      var d=arcRead(),days=new Date(+m.slice(0,4),+m.slice(5,7),0).getDate(),W={},L=[],P={};
+      d.w.forEach(function(x){W[x.id]=x});
+      try{L=JSON.parse(localStorage.getItem('acrow5_leave_done_v1'))||[]}catch(e){}
+      try{P=JSON.parse(localStorage.getItem('acrow5_prod'))||{}}catch(e){}
+      var book=new ExcelJS.Workbook(),thin={style:'thin',color:{argb:'FF9AA5B1'}};
+      function paint(c,argb){c.fill={type:'pattern',pattern:'solid',fgColor:{argb:argb}}}
+      function sheet(name,title,head,widths,rows){
+        var s=book.addWorksheet(name,{views:[{rightToLeft:true,state:'frozen',ySplit:2}],pageSetup:{paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,printTitlesRow:'1:2',margins:{left:.2,right:.2,top:.3,bottom:.3,header:.1,footer:.1}}});
+        s.addRow([title]);s.mergeCells(1,1,1,head.length);var t=s.getCell(1,1);t.font={bold:true,size:15,color:{argb:'FFFFFFFF'}};paint(t,'FF1D1B5E');t.alignment={horizontal:'center'};
+        s.addRow(head);rows.forEach(function(r){s.addRow(r)});
+        widths.forEach(function(w,i){s.getColumn(i+1).width=w});
+        for(var r=2;r<=rows.length+2;r++)for(var c=1;c<=head.length;c++){var x=s.getCell(r,c);x.border={top:thin,bottom:thin,left:thin,right:thin};x.alignment={horizontal:'center',vertical:'middle'};
+          if(r===2){x.font={bold:true,color:{argb:'FFFFFFFF'}};paint(x,'FFC0272D')}else if(r%2)paint(x,'FFCFE3FF');
+          if(r>2&&x.value==='غ')paint(x,'FFF4A6A6');if(r>2&&x.value==='إ')paint(x,'FFFFE28A');if(r>2&&x.value==='½')paint(x,'FFFFC98A')}}
+      var title=' — مصنع 5 — شهر '+Number(m.slice(5))+' / '+m.slice(0,4);
+      ['معين','يومية'].forEach(function(type){
+        var people={};
+        function get(x){var k=W[x.wid]||{};if((k.type||x.type)!==type)return null;return people[x.wid]=people[x.wid]||{num:k.num||k.sn||'',name:k.name||x.name||'',prof:k.prof||x.prof||'',day:{},n:0,ab:0,lv:0,ot:0,perm:0}}
+        d.a.forEach(function(x){if(month(x)!==m)return;var p=get(x);if(!p)return;var half=x.t==='نصف يوم';p.day[+x.date.slice(8,10)]=half?'½':'ح';p.n+=half?.5:1;p.ot+=+x.ot||0;p.perm+=+x.permHours||0});
+        d.b.forEach(function(x){if(month(x)!==m)return;var p=get(x);if(!p)return;var n=+x.date.slice(8,10);if(!p.day[n]){p.day[n]='غ';p.ab++}});
+        L.forEach(function(l){if(month(l)!==m||String(l.type)==='إذن')return;Object.keys(people).forEach(function(id){var p=people[id];if(String(p.num)!==String(l.no)&&String((W[id]||{}).sn)!==String(l.no))return;
+          var from=+l.from.slice(8,10),to=String(l.to||l.from).slice(0,7)===m?+String(l.to||l.from).slice(8,10):days;for(var n=from;n<=to;n++){if(p.day[n]==='غ'){p.ab--;p.day[n]=''}if(!p.day[n]){p.day[n]='إ';p.lv++}}})});
+        var nums=[];for(var i=1;i<=days;i++)nums.push(i);
+        var rows=Object.keys(people).map(function(k){return people[k]}).sort(function(a,b){return String(a.name).localeCompare(String(b.name),'ar')}).map(function(p,i){return [i+1,p.num,p.name,p.prof].concat(nums.map(function(n){return p.day[n]||''}),[p.n,p.ab,p.lv,p.ot,p.perm])});
+        sheet(type,'حضور '+(type==='معين'?'المعينين':'اليومية')+title,['م','الرقم','الاسم','المهنة'].concat(nums,['حضور','غياب','إجازة','إضافي','إذن']),[5,8,28,14].concat(nums.map(function(){return 3.6}),[8,7,7,8,6]),rows)});
+      var prod=Object.keys(P).filter(function(k){return k.indexOf(m+'-')===0&&/_(1|2|all)$/.test(k)}).sort().map(function(k){var p=k.split('_');return [p[0],p[1]==='all'?'الكل':p[1],(+P[k]||0)/1000]});
+      prod.push(['الإجمالي','',prod.reduce(function(a,r){return a+r[2]},0)]);if(P['plan_'+m])prod.push(['خطة الشهر','',+P['plan_'+m]/1000]);
+      sheet('الإنتاج','الإنتاج (طن)'+title,['التاريخ','الوردية','الإنتاج (طن)'],[18,12,18],prod);
+      sheet('الإجازات','الإجازات'+title,['من','إلى','الرقم','الاسم','النوع','الأيام'],[14,14,9,30,14,8],L.filter(function(x){return month(x)===m}).map(function(x){return [x.from,x.to,x.no,x.name,x.type,x.days]}));
+      return book.xlsx.writeBuffer().then(function(buf){arcSave('حضور-مصنع5-'+m+'.xlsx',buf);done[m]=true})
+    }).catch(function(e){console.error(e);alert('مقدرتش أعمل ملف Excel، راجع النت')})}
   function wipe(m){
     if(!done[m]){alert('نزّل Excel الشهر ده الأول، وبعدين امسح.');return}
     var c=prompt('المسح للأونر بالرمز. اكتب رمز الأدمن:');if(!c)return;
