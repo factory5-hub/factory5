@@ -5,7 +5,7 @@ var ev=null;addEventListener('beforeinstallprompt',function(e){e.preventDefault(
 $('inst').onclick=function(){if(ev)ev.prompt();else alert('من قائمة المتصفح اختار «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»')};
 firebase.initializeApp(window.FB);var auth=firebase.auth();
 var appBytes=0;
-function getApp(){var U='app.enc?v=12';
+function getApp(){var U='app.enc?v=13';
  function net(){return fetch(U,{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('network app.enc '+r.status);
   var copy=r.clone();if(r.body&&r.body.getReader){var rd=copy.body.getReader();(function next(){rd.read().then(function(x){if(x.done)return;appBytes+=x.value.length;next()}).catch(function(){})})()}
   return r.arrayBuffer().then(function(b){appBytes=b.byteLength;caches.open('enc').then(function(c){return c.put(U,new Response(b))}).catch(function(){});return b})})}
