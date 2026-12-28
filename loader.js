@@ -182,7 +182,8 @@ function bulkAll(){
  var B='display:block;width:100%;padding:15px;margin:6px 0;border:0;border-radius:12px;font-size:19px;font-weight:700;color:#fff;';
  var box=el('div');box.id='bulkBox';
  [['يومية','#16834a'],['معين','#c0272d']].forEach(function(t){var x=el('button',B+'background:'+t[1],'✅ تحديد الكل '+t[0]);x.type='button';x.onclick=function(){open(t[0])};box.appendChild(x)});
- at.parentNode.parentNode.insertBefore(box,at.parentNode.nextSibling);
+ box.style.cssText='margin-top:28px;padding-top:14px;border-top:3px dashed #c7cbd6';
+ at.parentNode.parentNode.appendChild(box);
  function open(tp){
   var d=document.getElementById('d').value,sh=shift;
   if(!d){alert('اختار التاريخ الأول');return}
