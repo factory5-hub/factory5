@@ -256,8 +256,63 @@ function printAll(){
   c.forEach(function(i){i.checked=true});at.textContent='المحدد: '+c.length;document.getElementById('lvBatchPreview').click()};
  at.parentNode.insertBefore(x,at.nextSibling);
 }
+/* إجازة رسمية: دوسة على اليوم في أي كشف تلوّنه زي الجمعة والسبت، ودوسة تانية تشيله */
+function holidays(){
+  if(window.ACHOL)return;window.ACHOL=1;
+  var KEY='acrow5_holidays',DAYS=['احد','اثنين','ثلاثاء','اربعاء','خميس','جمعه','سبت'],wins=[];
+  function load(){try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(e){return {}}}
+  function head(c){var t=(c.textContent||'').replace(/[\s\u200e\u200f\-\/|،.()]+/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/[٠-٩]/g,function(d){return '٠١٢٣٤٥٦٧٨٩'.indexOf(d)});
+    var m=t.match(/^(\d{1,2})?(?:ال)?(احد|اثنين|ثلاثاء|اربعاء|خميس|جمعه|سبت)(\d{1,2})?$/);if(!m||!(m[1]||m[3]))return null;
+    return {d:+(m[1]||m[3]),w:DAYS.indexOf(m[2])}}
+  function month(t){
+    for(var el=t;el;el=el.parentElement){var s=el.textContent||'',m=s.match(/(?:^|[^\d\/])(0?[1-9]|1[0-2])\s*\/\s*(20\d\d)(?!\d)/);
+      if(m)return [+m[2],+m[1]];m=s.match(/(20\d\d)-(0[1-9]|1[0-2])/);if(m)return [+m[1],+m[2]]}
+    return null}
+  /* التاريخ الصح: الشهر اللي يوم الأسبوع فيه مطابق (علشان الكشوف اللي بين شهرين) */
+  function iso(ym,h){var o=[0,-1,1];for(var i=0;i<3;i++){var x=new Date(ym[0],ym[1]-1+o[i],h.d);
+    if(x.getDate()===h.d&&x.getDay()===h.w)return x.getFullYear()+'-'+('0'+(x.getMonth()+1)).slice(-2)+'-'+('0'+h.d).slice(-2)}return null}
+  function grid(t){var g=[],R=t.rows;for(var r=0;r<R.length;r++){g[r]=g[r]||[];var c=0;
+    for(var i=0;i<R[r].cells.length;i++){var x=R[r].cells[i];while(g[r][c])c++;
+      for(var a=0;a<x.rowSpan;a++)for(var b=0;b<x.colSpan;b++){g[r+a]=g[r+a]||[];g[r+a][c+b]=x}c+=x.colSpan}}return g}
+  function restore(c){if(!c.hasAttribute('data-hol'))return;var s=c.getAttribute('data-hol');
+    if(s)c.setAttribute('style',s);else c.removeAttribute('style');c.removeAttribute('data-hol')}
+  function common(list){var n={},best='';list.forEach(function(v){n[v]=(n[v]||0)+1;if(!best||n[v]>n[best])best=v});return best}
+  function paintTable(t,H){
+    if(t.querySelector('table'))return;var g=grid(t),ym=null;
+    for(var r=0;r<g.length;r++){
+      var cols=[];(g[r]||[]).forEach(function(c,i){var h=c&&c.colSpan===1&&head(c);if(h)cols.push({i:i,c:c,h:h})});
+      if(cols.length<5)continue;ym=ym||month(t);if(!ym)return;
+      var win=t.ownerDocument.defaultView,off=cols.filter(function(k){return k.h.w>=5});
+      cols.forEach(function(k){if(k.h.w<5){var d=iso(ym,k.h);if(d){k.c.setAttribute('data-holday',d);k.c.style.cursor='pointer'}}});
+      for(var y=r;y<g.length;y++){
+        var row=g[y]||[],bg=function(c){return win.getComputedStyle(c).backgroundColor};
+        var ref=common(off.map(function(k){return row[k.i]}).filter(Boolean).map(bg));
+        var normal=common(cols.filter(function(k){var c=row[k.i];return k.h.w<5&&c&&!c.hasAttribute('data-hol')}).map(function(k){return bg(row[k.i])}));
+        if(!ref||ref==='rgba(0, 0, 0, 0)')ref=y===r?'#ffe58a':'#fff4b0';
+        cols.forEach(function(k){var c=row[k.i];if(!c||k.h.w>=5||c.colSpan>1)return;
+          var d=iso(ym,k.h);if(!d||!H[d]){restore(c);return}
+          if(c.hasAttribute('data-hol'))return;
+          /* خانة متعلّمة حضور أو غياب بلون مختلف تفضل زي ما هي */
+          if(y>r&&c.textContent.trim()&&bg(c)!==normal)return;
+          c.setAttribute('data-hol',c.getAttribute('style')||'');
+          c.style.setProperty('background',ref,'important');
+          c.style.setProperty('-webkit-print-color-adjust','exact','important');
+          c.style.setProperty('print-color-adjust','exact','important')})}
+      return}}
+  function scan(w,H){
+    var doc;try{doc=w.document;if(!doc||!doc.body)return}catch(e){return}
+    if(!doc.ACHOLC){doc.ACHOLC=1;doc.addEventListener('click',function(e){
+      var c=e.target.closest&&e.target.closest('[data-holday]');if(!c)return;
+      var d=c.getAttribute('data-holday'),M=load(),p=d.split('-'),date=+p[2]+'/'+ +p[1]+'/'+p[0];
+      if(!confirm(M[d]?'تشيل الإجازة الرسمية من يوم '+date+'؟':'تعلّم يوم '+date+' إجازة رسمية؟'))return;
+      if(M[d])delete M[d];else M[d]=1;localStorage.setItem(KEY,JSON.stringify(M));run()})}
+    Array.prototype.forEach.call(doc.querySelectorAll('table'),function(t){paintTable(t,H)});
+    Array.prototype.forEach.call(doc.querySelectorAll('iframe'),function(f){if(f.contentWindow)scan(f.contentWindow,H)})}
+  function run(){var H=load();scan(window,H);wins=wins.filter(function(w){return !w.closed});wins.forEach(function(w){scan(w,H)})}
+  var open=window.open;window.open=function(){var w=open.apply(window,arguments);if(w)wins.push(w);return w};
+  window.addEventListener('beforeprint',run);setInterval(run,500);run()}
 function extras(h){
- var add='<style>#lvQuickRequest .row>button{font-size:22px!important;padding:22px 16px!important;min-width:230px!important;min-height:72px}</style><script>('+printAll.toString()+')();</'+'script>';
+ var add='<style>#lvQuickRequest .row>button{font-size:22px!important;padding:22px 16px!important;min-width:230px!important;min-height:72px}</style><script>('+printAll.toString()+')();('+holidays.toString()+')();</'+'script>';
  var i=h.lastIndexOf('</body>');return i<0?h+add:h.slice(0,i)+add+h.slice(i)}
 /* مين عمل إيه: اسم ورقم مرة واحدة على الجهاز، وسجل للخطوات (مش بيظهر في الطباعة) */
 function who(){try{return JSON.parse(localStorage.getItem('acUser'))}catch(e){return null}}
