@@ -283,7 +283,7 @@ function holidays(){
       var cols=[];(g[r]||[]).forEach(function(c,i){var h=c&&c.colSpan===1&&head(c);if(h)cols.push({i:i,c:c,h:h})});
       if(cols.length<5)continue;ym=ym||month(t);if(!ym)return;
       var win=t.ownerDocument.defaultView,off=cols.filter(function(k){return k.h.w>=5});
-      cols.forEach(function(k){if(k.h.w<5){var d=iso(ym,k.h);if(d){k.c.setAttribute('data-holday',d);k.c.style.cursor='pointer'}}});
+      cols.forEach(function(k){if(k.h.w<5){var d=iso(ym,k.h);if(d){k.c.setAttribute('data-holday',d);k.c.style.cursor='pointer';k.c.style.userSelect='none'}}});
       for(var y=r;y<g.length;y++){
         var row=g[y]||[],bg=function(c){return win.getComputedStyle(c).backgroundColor};
         var ref=common(off.map(function(k){return row[k.i]}).filter(Boolean).map(bg));
@@ -299,13 +299,14 @@ function holidays(){
           c.style.setProperty('-webkit-print-color-adjust','exact','important');
           c.style.setProperty('print-color-adjust','exact','important')})}
       return}}
+  function tap(e){
+    var c=e.target&&(e.target.nodeType===1?e.target:e.target.parentElement);c=c&&c.closest('[data-holday]');if(!c)return;
+    var d=c.getAttribute('data-holday'),M=load();if(M[d])delete M[d];else M[d]=1;
+    localStorage.setItem(KEY,JSON.stringify(M));run()}
   function scan(w,H){
     var doc;try{doc=w.document;if(!doc||!doc.body)return}catch(e){return}
-    if(!doc.ACHOLC){doc.ACHOLC=1;doc.addEventListener('click',function(e){
-      var c=e.target.closest&&e.target.closest('[data-holday]');if(!c)return;
-      var d=c.getAttribute('data-holday'),M=load(),p=d.split('-'),date=+p[2]+'/'+ +p[1]+'/'+p[0];
-      if(!confirm(M[d]?'تشيل الإجازة الرسمية من يوم '+date+'؟':'تعلّم يوم '+date+' إجازة رسمية؟'))return;
-      if(M[d])delete M[d];else M[d]=1;localStorage.setItem(KEY,JSON.stringify(M));run()})}
+    /* بنركّب المستمع كل مرة: لو الكشف اتكتب من جديد المستمع القديم بيتمسح (ونفس الدالة مش بتتكرر) */
+    doc.addEventListener('click',tap,true);
     Array.prototype.forEach.call(doc.querySelectorAll('table'),function(t){paintTable(t,H)});
     Array.prototype.forEach.call(doc.querySelectorAll('iframe'),function(f){if(f.contentWindow)scan(f.contentWindow,H)})}
   function run(){var H=load();scan(window,H);wins=wins.filter(function(w){return !w.closed});wins.forEach(function(w){scan(w,H)})}
