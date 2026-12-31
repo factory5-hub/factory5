@@ -124,6 +124,14 @@ function badges(){
 var apprUntil=0,apprBulk=false;
 /* شاشة الاعتماد: كل الإجازات في مكان واحد، وتتفتح برمز الأدمن */
 function apprScreen(){
+  var last=null;
+  /* رصيد العامل المتبقي واللي أخده */
+  function bal(r){var cn=window.acrowCn||function(x){return String(x||'').trim()};
+    var b=(window.acrowBal?window.acrowBal().rows:[]).filter(function(x){return String(x.sn)===cn(r.no)})[0];
+    if(!b||String(r.group||'معين')!=='معين')return '<div style="color:#64748b">مفيش رصيد إجازات للعامل ده</div>';
+    function v(n){return n===null||n===undefined?'غير مسجل':'<b dir="ltr">'+(Math.round(n*100)/100)+'</b>'}
+    var used=[['اعتيادي',b.ordTaken],['عارضة',b.casTaken],['مرضي (يوم)',b.sick],['سنوية',b.annual],['إذن (مرة)',b.perm],['نصف يوم (مرة)',b.half]].map(function(x){return x[0]+': <b>'+(x[1]||0)+'</b>'}).join(' · ');
+    return '<div style="background:#eef6ff;border-radius:10px;padding:8px;margin-top:8px"><div style="font-size:17px">المتبقي — اعتيادي: '+v(b.ro)+' · عارضة: '+v(b.rc)+' · مرحّل: '+v(b.rk)+'</div><div style="font-size:14px;color:#475569">اللي اتاخد السنة دي — '+used+'</div></div>'}
   function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';'})}
   function rows(){try{return JSON.parse(localStorage.getItem('acrow5_leave_preview_v1'))||[]}catch(e){return []}}
   function close(){var o=document.getElementById('apOv');if(o)o.remove();apprUntil=0}
@@ -134,15 +142,15 @@ function apprScreen(){
     var wait=all.filter(function(r){return r.status==='pending'&&!r.archived}),other=all.filter(function(r){return wait.indexOf(r)<0});
     var B='border:0;border-radius:10px;padding:13px;font-size:17px;font-weight:700;color:#fff;cursor:pointer;';
     function card(r,p){return '<div style="border:2px solid '+(p?'#c0272d':'#cbd5e1')+';border-radius:12px;padding:12px;margin:8px 0;line-height:1.8"><b>'+esc(r.name)+' — '+esc(r.no)+'</b><br>'+esc(r.type)+' · من '+esc(r.from)+' إلى '+esc(r.to)+' · '+(r.type==='إذن'?esc(r.permissionHours||0)+' ساعة':esc(r.days)+' يوم')+(r.reason?'<br>السبب: '+esc(r.reason):'')+
-      (p?'<div style="display:flex;gap:8px;margin-top:8px"><button type="button" data-ap="approve" data-id="'+esc(r.id)+'" style="'+B+'flex:2;background:#16834a">✅ اعتماد</button><button type="button" data-ap="reject" data-id="'+esc(r.id)+'" style="'+B+'flex:1;background:#c0272d">رفض</button></div>':'<br><b style="color:'+(r.status==='rejected'?'#b42318':'#16834a')+'">'+(r.status==='rejected'?'مرفوضة':r.status==='approved'?'معتمدة ✅':'مؤرشفة')+'</b>')+'</div>'}
-    o.innerHTML='<div style="max-width:640px;margin:auto"><button type="button" data-ap="close" style="'+B+'width:100%;background:#1c1b5e">↩ رجوع للبرنامج</button><h3>مستنية الاعتماد ('+wait.length+')</h3>'+
+      (p?'<div style="display:flex;gap:8px;margin-top:8px"><button type="button" data-ap="approve" data-id="'+esc(r.id)+'" style="'+B+'flex:2;background:#16834a">✅ اعتماد</button><button type="button" data-ap="reject" data-id="'+esc(r.id)+'" style="'+B+'flex:1;background:#c0272d">رفض</button></div>':'<br><b style="color:'+(r.status==='rejected'?'#b42318':'#16834a')+'">'+(r.status==='rejected'?'مرفوضة':r.status==='approved'?'معتمدة ✅':'مؤرشفة')+'</b>')+bal(r)+'</div>'}
+    o.innerHTML='<div style="max-width:640px;margin:auto"><button type="button" data-ap="close" style="'+B+'width:100%;background:#1c1b5e">↩ رجوع للبرنامج</button>'+(last?'<div style="border:3px solid #16834a;border-radius:12px;padding:12px;margin-top:10px;line-height:1.8"><b>✅ اتعتمدت إجازة '+esc(last.name)+' — '+esc(last.no)+'</b>'+bal(last)+'</div>':'')+'<h3>مستنية الاعتماد ('+wait.length+')</h3>'+
       (wait.length>1?'<button type="button" data-ap="all" style="'+B+'width:100%;background:#1c4fb8">✅ اعتماد الكل</button>':'')+
       (wait.map(function(r){return card(r,true)}).join('')||'<p>مفيش إجازات مستنية.</p>')+'<h3>باقي الإجازات ('+other.length+')</h3>'+other.map(function(r){return card(r,false)}).join('')+'</div>';o.scrollTop=y}
-  function show(){close();var o=document.createElement('div');o.id='apOv';o.dir='rtl';o.style.cssText='position:fixed;inset:0;z-index:2147483646;background:#fff;color:#111;overflow:auto;padding:12px';
-    o.onclick=function(e){var t=e.target.closest('[data-ap]');if(!t)return;var a=t.dataset.ap,ok=true;if(a==='close')return close();
-      if(a==='all'){var w=rows().filter(function(r){return r.status==='pending'&&!r.archived});if(!confirm('اعتماد '+w.length+' طلب مرة واحدة؟'))return;w.forEach(function(r){ok=act(r.id,'approve')&&ok})}
-      else ok=act(t.dataset.id,a);
-      if(!ok)alert('فيه طلب ماتنفذش. اقفل البرنامج وافتحه وجرّب تاني.');draw()};
+  function show(){close();last=null;var o=document.createElement('div');o.id='apOv';o.dir='rtl';o.style.cssText='position:fixed;inset:0;z-index:2147483646;background:#fff;color:#111;overflow:auto;padding:12px';
+    o.onclick=function(e){var t=e.target.closest('[data-ap]');if(!t)return;var a=t.dataset.ap,ok=true;if(a==='close')return close();last=null;
+      if(a==='all'){var w=rows().filter(function(r){return r.status==='pending'&&!r.archived});w.forEach(function(r){ok=act(r.id,'approve')&&ok})}
+      else{var one=rows().filter(function(r){return String(r.id)===t.dataset.id})[0];ok=act(t.dataset.id,a);if(ok&&a==='approve')last=one}
+      if(!ok)alert('فيه طلب ماتنفذش. اقفل البرنامج وافتحه وجرّب تاني.');draw();if(last)o.scrollTop=0};
     document.body.appendChild(o);draw()}
   addEventListener('click',function(e){if(!(e.target.closest&&e.target.closest('[data-extra="approve"],#leaveApprovalShortcut,#leaveApprovalShortcutPage')))return;
     e.preventDefault();e.stopImmediatePropagation();var c=prompt('اكتب رمز الاعتماد:');if(!c)return;
@@ -430,6 +438,20 @@ function patchApp(h){
   rep("if(big){per=12;cols=3}var lines=big?4:","if(big){per=9;cols=3}var lines=big?3:");
   rep("padW=big?70:","padW=big?30:");
   rep("(12 في الصفحة)","(9 في الصفحة)");
+  /* فئات القوة: الدوسة تنزّل الإكسل، وملوّن سطر وسطر */
+  rep("function open(){scope='all';preview=false;split=true;render()}","function open(){scope='all';preview=false;split=true;render();xlsx('download')}");
+  /* التعديلات دي جوه باني الإكسل بتاع فئات القوة بس (فيه باني تاني في البرنامج) */
+  var cut=h.indexOf('function buildX(sheets)'),before=h.slice(0,cut);h=h.slice(cut);
+  var sf='<fill><patternFill patternType="solid"><fgColor rgb="',sg='"/><bgColor indexed="64"/></patternFill></fill>';
+  rep('<fills count="3">','<fills count="5">');
+  rep('FF1B1F5E"/><bgColor indexed="64"/></patternFill></fill>','FF1B1F5E'+sg+sf+'FFEAF3FF'+sg+sf+'FFFFF1DC'+sg);
+  var side=function(n){return '<'+n+' style="thin"><color rgb="FF999999"/></'+n+'>'};
+  rep('<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>','<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border>'+side('left')+side('right')+side('top')+side('bottom')+'<diagonal/></border></borders>');
+  var xf=function(f){return '<xf numFmtId="0" fontId="0" fillId="'+f+'" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>'};
+  rep('<cellXfs count="3">','<cellXfs count="5">');
+  rep('applyFont="1"/></cellXfs>','applyFont="1"/>'+xf(3)+xf(4)+'</cellXfs>');
+  rep("ri===0?1:(sh.totalLast&&ri===sh.rows.length-1?2:0)","ri===0?1:(sh.totalLast&&ri===sh.rows.length-1?2:(ri%2?3:4))");
+  h=before+h;
   if(miss)console.warn('patchApp: '+miss);window.ACMISS=miss;
   return h}
 function start(html,ref,first){html=patchApp(html);APPHTML=html;html=extras(lockWelcome(holdName(splitBulk(html))));
