@@ -37,7 +37,7 @@ function setCode(key,label){var n=prompt(label+' الجديد (4 أرقام أو
  var u={};sha(n).then(function(h){u[key]=h;return firebase.database().ref().update(u)}).then(function(){alert('تم تغيير '+label+' ✅')}).catch(function(){alert('مفيش نت')})}
 function adminMenu(){var c=prompt('اكتب رمز الأدمن');if(!c)return;isAdmin(norm(c)).then(function(ok){if(!ok)return alert('❌ رمز الأدمن غلط');
  var ov=document.createElement('div');ov.id='admOv';ov.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#fff;padding:16px;overflow:auto;direction:rtl';
- [['🎯 تغيير رمز الحافز',function(){setCode('incCode','رمز الحافز')}],['📅 تغيير رمز الإجازات',function(){setCode('leaveCode','رمز الإجازات')}],['🛡️ تغيير رمز الأدمن',function(){setCode('admin','رمز الأدمن')}],['📄 تنزيل ملف البرنامج (من غير تشفير)',dlApp],['↩ رجوع للبرنامج',function(){ov.remove()}]].forEach(function(x){
+ [['🎯 تغيير رمز الحافز',function(){setCode('incCode','رمز الحافز')}],['📅 تغيير رمز الإجازات',function(){setCode('leaveCode','رمز الإجازات')}],['🛡️ تغيير رمز الأدمن والاعتماد',function(){setCode('admin','رمز الأدمن')}],['📄 تنزيل ملف البرنامج (من غير تشفير)',dlApp],['↩ رجوع للبرنامج',function(){ov.remove()}]].forEach(function(x){
   var b=document.createElement('button');b.type='button';b.textContent=x[0];b.style.cssText='display:block;width:100%;padding:16px;margin:10px 0;border:0;border-radius:12px;font-size:18px;font-weight:700;color:#fff;background:#1c4fb8';b.onclick=x[1];ov.appendChild(b)});
  document.body.appendChild(ov)}).catch(function(){alert('مفيش نت')})}
 function incUnlock(){var i=$('incPin'),m=$('incPinMsg');if(!i.value)return;m.textContent='لحظة...';
@@ -122,9 +122,35 @@ function badges(){
   setInterval(draw,2000)}
 /* اعتماد/رفض الإجازات للأدمن بس */
 var apprUntil=0,apprBulk=false;
-function apprGuard(){
+/* شاشة الاعتماد: كل الإجازات في مكان واحد، وتتفتح برمز الأدمن */
+function apprScreen(){
+  function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';'})}
+  function rows(){try{return JSON.parse(localStorage.getItem('acrow5_leave_preview_v1'))||[]}catch(e){return []}}
+  function close(){var o=document.getElementById('apOv');if(o)o.remove();apprUntil=0}
+  function act(id,what){var f=document.getElementById('lvFilter');if(f&&f.value!=='everything'){f.value='everything';f.dispatchEvent(new Event('change',{bubbles:true}))}
+    var b=[].filter.call(document.querySelectorAll('#lvList button[data-act="'+what+'"]'),function(x){return x.dataset.id===id})[0];
+    if(!b)return false;apprBulk=true;try{b.click()}finally{apprBulk=false}return true}
+  function draw(){var o=document.getElementById('apOv');if(!o)return;var y=o.scrollTop,all=rows().slice().reverse();
+    var wait=all.filter(function(r){return r.status==='pending'&&!r.archived}),other=all.filter(function(r){return wait.indexOf(r)<0});
+    var B='border:0;border-radius:10px;padding:13px;font-size:17px;font-weight:700;color:#fff;cursor:pointer;';
+    function card(r,p){return '<div style="border:2px solid '+(p?'#c0272d':'#cbd5e1')+';border-radius:12px;padding:12px;margin:8px 0;line-height:1.8"><b>'+esc(r.name)+' — '+esc(r.no)+'</b><br>'+esc(r.type)+' · من '+esc(r.from)+' إلى '+esc(r.to)+' · '+(r.type==='إذن'?esc(r.permissionHours||0)+' ساعة':esc(r.days)+' يوم')+(r.reason?'<br>السبب: '+esc(r.reason):'')+
+      (p?'<div style="display:flex;gap:8px;margin-top:8px"><button type="button" data-ap="approve" data-id="'+esc(r.id)+'" style="'+B+'flex:2;background:#16834a">✅ اعتماد</button><button type="button" data-ap="reject" data-id="'+esc(r.id)+'" style="'+B+'flex:1;background:#c0272d">رفض</button></div>':'<br><b style="color:'+(r.status==='rejected'?'#b42318':'#16834a')+'">'+(r.status==='rejected'?'مرفوضة':r.status==='approved'?'معتمدة ✅':'مؤرشفة')+'</b>')+'</div>'}
+    o.innerHTML='<div style="max-width:640px;margin:auto"><button type="button" data-ap="close" style="'+B+'width:100%;background:#1c1b5e">↩ رجوع للبرنامج</button><h3>مستنية الاعتماد ('+wait.length+')</h3>'+
+      (wait.length>1?'<button type="button" data-ap="all" style="'+B+'width:100%;background:#1c4fb8">✅ اعتماد الكل</button>':'')+
+      (wait.map(function(r){return card(r,true)}).join('')||'<p>مفيش إجازات مستنية.</p>')+'<h3>باقي الإجازات ('+other.length+')</h3>'+other.map(function(r){return card(r,false)}).join('')+'</div>';o.scrollTop=y}
+  function show(){close();var o=document.createElement('div');o.id='apOv';o.dir='rtl';o.style.cssText='position:fixed;inset:0;z-index:2147483646;background:#fff;color:#111;overflow:auto;padding:12px';
+    o.onclick=function(e){var t=e.target.closest('[data-ap]');if(!t)return;var a=t.dataset.ap,ok=true;if(a==='close')return close();
+      if(a==='all'){var w=rows().filter(function(r){return r.status==='pending'&&!r.archived});if(!confirm('اعتماد '+w.length+' طلب مرة واحدة؟'))return;w.forEach(function(r){ok=act(r.id,'approve')&&ok})}
+      else ok=act(t.dataset.id,a);
+      if(!ok)alert('فيه طلب ماتنفذش. اقفل البرنامج وافتحه وجرّب تاني.');draw()};
+    document.body.appendChild(o);draw()}
+  addEventListener('click',function(e){if(!(e.target.closest&&e.target.closest('[data-extra="approve"],#leaveApprovalShortcut,#leaveApprovalShortcutPage')))return;
+    e.preventDefault();e.stopImmediatePropagation();var c=prompt('اكتب رمز الاعتماد:');if(!c)return;
+    isAdmin(norm(c)).then(function(ok){if(ok)show();else alert('❌ الرمز غلط')}).catch(function(){alert('مفيش نت')})},true);
+  document.addEventListener('visibilitychange',function(){if(document.hidden)close()})}
+function apprGuard(){apprScreen();
   addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('button[data-act="approve"],button[data-act="reject"],#lvBatchComplete');
-   if(!b||apprBulk||ROLE==='owner'||Date.now()<apprUntil)return;e.preventDefault();e.stopImmediatePropagation();
+   if(!b||apprBulk||Date.now()<apprUntil)return;e.preventDefault();e.stopImmediatePropagation();
    var c=prompt('اعتماد الإجازات للأدمن بس. اكتب رمز الأدمن:');if(!c)return;
    isAdmin(norm(c)).then(function(ok){if(!ok)return alert('❌ رمز الأدمن غلط');apprUntil=Date.now()+120000;b.click()}).catch(function(){alert('مفيش نت')})},true);
   document.addEventListener('visibilitychange',function(){if(document.hidden)apprUntil=0})}
