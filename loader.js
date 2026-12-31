@@ -381,7 +381,32 @@ function whoUI(ref){
    home()})
   .catch(function(e){console.error(e);m.textContent='❌ مقدرتش أقرا السجل: راجع النت أو Rules في Firebase'})}
 }
-function start(html,ref,first){APPHTML=html;html=extras(lockWelcome(holdName(splitBulk(html))));
+/* تعديلات على ملف البرنامج بعد فك التشفير: تطبيق الأرصدة، الخصم أول الاعتماد، باركود أكبر */
+function patchApp(h){
+  var miss=0;
+  function rep(a,b){var i=h.indexOf(a);if(i<0){miss++;return}h=h.slice(0,i)+b+h.slice(i+a.length)}
+  /* طبّق على الكل: الصفر يعتبر خانة فاضية */
+  rep("(!fillEmpty||inp.value.trim()===''))","(!fillEmpty||inp.value.trim()===''||num(inp.value)===0))");
+  rep("> املا الخانات الفاضية بس</label>","> املا الخانات الفاضية والأصفار بس</label>");
+  rep("من بكرة بيتخصم منه أي إجازة جديدة بس،","أي إجازة تعتمدها بعد الحفظ بتتخصم فورًا،");
+  /* الخصم: إجازة اتعتمدت بعد حفظ الرصيد تتخصم حتى لو تاريخها يوم الحفظ أو قبله */
+  rep("window.acrowBal=function(){","window.acrowCounts=function(r,base,upd){var f=String(r.from||'');if(!base)return f.slice(0,4)===window.acrowYear();return f>base||!!(upd&&r.approvedAt&&String(r.approvedAt)>String(upd)&&f.slice(0,4)===base.slice(0,4))};\n window.acrowBal=function(){");
+  rep("return mineAll.filter(function(r){return r.type===t&&(base?String(r.from||'')>base:String(r.from||'').slice(0,4)===window.acrowYear())})",
+      "var e=(t==='عارضة')?c:((a&&a.asOf)?a:gb(sn,w.num,'مرحّل')),upd=e&&e.updatedAt;return mineAll.filter(function(r){return r.type===t&&window.acrowCounts(r,base,upd)})");
+  rep("&&(baseO?String(r.from||'')>baseO:String(r.from||'').slice(0,4)===window.acrowYear())&&String(r.from||'')<=exp",
+      "&&window.acrowCounts(r,baseO,((a&&a.asOf)?a:(cr||{})).updatedAt)&&String(r.from||'')<=exp");
+  rep("return e&&e.asOf?String(e.asOf):''};","return e&&e.asOf?String(e.asOf):''};\n  const updFor=(no,type,group)=>{const t=type==='إلغاء اليوم'||type==='بالخصم'?'اعتيادية':type;let e=entryFor(no,t,group);if((!e||!e.asOf)&&t==='اعتيادية')e=entryFor(no,'مرحّل',group);return e&&e.updatedAt};");
+  var i=h.indexOf('const usedFor=(no,type,group)=>{'),j=h.indexOf('const carryInfo',i);if(j<0)j=i+900;
+  if(i>0){var seg=h.slice(i,j),old="(base?String(r.from||'')>base:String(r.from||'').slice(0,4)===yr)";if(seg.indexOf(old)<0)miss++;h=h.slice(0,i)+seg.replace(old,function(){return "window.acrowCounts(r,base,updFor(no,type,group))"})+h.slice(j)}else miss++;
+  rep("(base?String(r.from||'')>base:String(r.from||'').slice(0,4)===yr)&&String(r.from||'')<=exp","window.acrowCounts(r,base,updFor(no,'اعتيادية',group))&&String(r.from||'')<=exp");
+  /* باركود أكبر: ٩ في الصفحة بدل ١٢ */
+  rep("Math.ceil(rows.length/12)","Math.ceil(rows.length/9)");
+  rep("if(big){per=12;cols=3}var lines=big?4:","if(big){per=9;cols=3}var lines=big?3:");
+  rep("padW=big?70:","padW=big?30:");
+  rep("(12 في الصفحة)","(9 في الصفحة)");
+  if(miss)console.warn('patchApp: '+miss);window.ACMISS=miss;
+  return h}
+function start(html,ref,first){html=patchApp(html);APPHTML=html;html=extras(lockWelcome(holdName(splitBulk(html))));
  var shadow=first||{},seeded=!!first;
  var lastSig=null;
  function sig(){return Object.keys(localStorage).filter(function(k){return k.indexOf('acrow5')===0}).sort().map(function(k){return k+'\u0002'+localStorage.getItem(k)}).join('\u0003')}
