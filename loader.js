@@ -156,7 +156,47 @@ function apprScreen(){
     e.preventDefault();e.stopImmediatePropagation();var c=prompt('اكتب رمز الاعتماد:');if(!c)return;
     isAdmin(norm(c)).then(function(ok){if(ok)show();else alert('❌ الرمز غلط')}).catch(function(){alert('مفيش نت')})},true);
   document.addEventListener('visibilitychange',function(){if(document.hidden)close()})}
-function apprGuard(){apprScreen();
+/* سجل الإجازات: كل رصيد وكل إجازة، وحذف الإجازة يرجّع أيامها للرصيد */
+function leaveLog(){
+  function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';'})}
+  function get(k,d){try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}}
+  function cn(x){return window.acrowCn?window.acrowCn(x):String(x||'').trim()}
+  function n(v){return v===null||v===undefined?'—':'<b dir="ltr">'+(Math.round(v*100)/100)+'</b>'}
+  var B='border:0;border-radius:8px;padding:9px 14px;font-size:15px;font-weight:700;color:#fff;cursor:pointer;';
+  function list(){
+    var bal=get('acrow5_leave_balances_v1',{}),rem=window.acrowBal?window.acrowBal().rows:[],W={},seen={};
+    function w(no,name){var k=cn(no);W[k]=W[k]||{no:k,name:name||'',bal:[],lv:[]};if(!W[k].name)W[k].name=name||'';return W[k]}
+    Object.keys(bal).forEach(function(k){var e=bal[k];if(k.indexOf('معين|')===0)w(k.split('|')[1],e.name).bal.push(e)});
+    get('acrow5_leave_done_v1',[]).concat(get('acrow5_leave_preview_v1',[])).forEach(function(r){if(!r||!r.id||seen[r.id]||String(r.group||'معين')!=='معين')return;seen[r.id]=1;w(r.no,r.name).lv.push(r)});
+    return Object.keys(W).sort(function(a,b){return Number(a)-Number(b)}).map(function(k){var x=W[k];x.rem=rem.filter(function(r){return String(r.sn)===k})[0];if(x.rem&&!x.name)x.name=x.rem.w.name;return x})}
+  function effect(x,r){
+    if(r.status==='pending')return 'مستنية الاعتماد';if(r.status==='rejected')return 'مرفوضة';
+    if(['اعتيادية','عارضة','إلغاء اليوم','بالخصم'].indexOf(r.type)<0)return 'مابتتخصمش من الرصيد';
+    var f=function(t){return x.bal.filter(function(e){return e.type===t})[0]},e=r.type==='عارضة'?f('عارضة'):(f('اعتيادية')||f('مرحّل'));
+    if(!e)return 'مفيش رصيد مسجل للنوع ده';
+    return window.acrowCounts&&window.acrowCounts(r,e.asOf,e.updatedAt)?'مخصومة — الحذف يرجّع أيامها':'محسوبة قبل كتابة الرصيد — الحذف مش هيغيّر الرقم'}
+  function draw(){var o=document.getElementById('lgOv');if(!o)return;var box=o.querySelector('#lgBody'),q=o.querySelector('#lgFind').value.trim();
+    box.innerHTML=list().filter(function(x){return !q||x.no===q||x.name.indexOf(q)>=0}).map(function(x){var r=x.rem||{};
+      return '<div style="border:2px solid #1c1b5e;border-radius:12px;padding:10px;margin:10px 0;line-height:1.8"><b>'+esc(x.name)+' — '+esc(x.no)+'</b>'+
+       (x.bal.length?'<div style="background:#eaf3ff;border-radius:8px;padding:8px">المتبقي — اعتيادي: '+n(r.ro)+' · عارضة: '+n(r.rc)+' · مرحّل: '+n(r.rk)+'<br><small>الرصيد المكتوب: '+x.bal.map(function(e){return esc(e.type)+' '+esc(e.amount)+' ('+esc(e.asOf)+')'}).join(' · ')+'</small><br><button type="button" data-delbal="'+esc(x.no)+'" style="'+B+'background:#7f1d1d">🗑 حذف الرصيد</button></div>':'<div style="color:#64748b">مالوش رصيد مسجل</div>')+
+       x.lv.sort(function(a,b){return String(b.from).localeCompare(String(a.from))}).map(function(v,i){return '<div style="display:flex;gap:8px;align-items:center;justify-content:space-between;background:'+(i%2?'#fff1dc':'#eaf3ff')+';border-radius:8px;padding:8px;margin-top:4px"><span>'+esc(v.type)+' · '+esc(v.from)+(v.to&&v.to!==v.from?' إلى '+esc(v.to):'')+' · '+(v.type==='إذن'?'إذن':esc(v.days)+' يوم')+'<br><small>'+effect(x,v)+'</small></span><button type="button" data-dellv="'+esc(v.id)+'" style="'+B+'background:#c0272d">🗑 حذف</button></div>'}).join('')+'</div>'}).join('')||'<p>مفيش حاجة في السجل.</p>'}
+  function close(){var o=document.getElementById('lgOv');if(o)o.remove()}
+  function show(){close();var o=document.createElement('div');o.id='lgOv';o.dir='rtl';o.style.cssText='position:fixed;inset:0;z-index:2147483646;background:#fff;color:#111;overflow:auto;padding:12px';
+    o.innerHTML='<div style="max-width:640px;margin:auto"><button type="button" data-lgx="1" style="'+B+'width:100%;background:#1c1b5e">↩ رجوع للبرنامج</button><h3>📒 سجل الإجازات</h3><input id="lgFind" placeholder="ابحث بالاسم أو الكود" style="width:100%;box-sizing:border-box;padding:12px;font-size:16px"><div id="lgBody"></div></div>';
+    o.oninput=draw;o.onclick=function(e){var t=e.target.closest('button');if(!t)return;if(t.dataset.lgx)return close();
+      if(t.dataset.dellv){if(!confirm('تحذف الإجازة دي؟ لو كانت مخصومة أيامها هترجع للرصيد.'))return;window.acrowDeleteLeave(t.dataset.dellv)}
+      else if(t.dataset.delbal){if(!confirm('تحذف الرصيد المسجل للعامل ده؟ الإجازات نفسها هتفضل.'))return;window.acrowDeleteBalance(t.dataset.delbal)}
+      draw()};
+    document.body.appendChild(o);draw()}
+  addEventListener('click',function(e){if(!(e.target.closest&&e.target.closest('.lgOpen')))return;e.preventDefault();e.stopImmediatePropagation();
+    var c=prompt('اكتب رمز الأدمن:');if(!c)return;isAdmin(norm(c)).then(function(ok){if(ok)show();else alert('❌ الرمز غلط')}).catch(function(){alert('مفيش نت')})},true);
+  document.addEventListener('visibilitychange',function(){if(document.hidden)close()});
+  setInterval(function(){var p=document.getElementById('p-leave');if(p&&!document.getElementById('lgBtn'))add(p,'lgBtn');
+    var s=document.querySelector('#acrowFull [data-bk="apply"]');if(s&&!document.getElementById('lgBtn2'))add(s.parentNode.parentNode,'lgBtn2',s.parentNode)},800);
+  function add(host,id,after){var b=document.createElement('button');b.type='button';b.id=id;b.className='lgOpen';b.textContent='📒 سجل الإجازات';b.style.cssText=B+'width:100%;margin:6px 0;padding:12px;background:#0b3d91';
+    host.insertBefore(b,after?after.nextSibling:host.firstChild)}
+}
+function apprGuard(){apprScreen();leaveLog();
   addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('button[data-act="approve"],button[data-act="reject"],#lvBatchComplete');
    if(!b||apprBulk||Date.now()<apprUntil)return;e.preventDefault();e.stopImmediatePropagation();
    var c=prompt('اعتماد الإجازات للأدمن بس. اكتب رمز الأدمن:');if(!c)return;
@@ -452,6 +492,26 @@ function patchApp(h){
   rep('applyFont="1"/></cellXfs>','applyFont="1"/>'+xf(3)+xf(4)+'</cellXfs>');
   rep("ri===0?1:(sh.totalLast&&ri===sh.rows.length-1?2:0)","ri===0?1:(sh.totalLast&&ri===sh.rows.length-1?2:(ri%2?3:4))");
   h=before+h;
+  /* دوال الحذف لسجل الإجازات، جوه نفس الجزء اللي بيحفظ الإجازات */
+  rep("window.acrowReloadBalances=function(){","window.acrowDeleteLeave=function(id){try{rows=JSON.parse(localStorage.getItem(key)||'[]');done=JSON.parse(localStorage.getItem(doneKey)||'[]')}catch(e){return}rows=rows.filter(function(r){return String(r.id)!==String(id)});done=done.filter(function(r){return String(r.id)!==String(id)});saveDone();save();try{render();buildAnnualLeave()}catch(e){}};\n window.acrowDeleteBalance=function(no){window.acrowReloadBalances();Object.keys(balances).forEach(function(k){var p=k.split('|');if(p[0]==='معين'&&cn(p[1])===cn(no))delete balances[k]});saveBalances();window.acrowReloadBalances()};\n window.acrowReloadBalances=function(){");
+  /* حفظ كل الأرصدة مايعيدش كتابة رقم ماتغيّرش، علشان حذف الإجازة يفضل يرجّع أيامها */
+  rep("v=num(inp&&inp.value);if(v===null)return;bal['معين|'","v=num(inp&&inp.value);if(v===null)return;if(inp.value===inp.defaultValue&&bal['معين|'+sn+'|'+f[1]])return;bal['معين|'");
+  /* كشف الأذونات: يقرا الأذونات المعتمدة من الطلبات مش من الحضور بس، ويعرض أيام نص اليوم */
+  rep("var rows=[],seen={};W.forEach(function(w){var k=String(w.id);",
+   "var half={},wait=[],ids={},AW=Array.isArray(window.workers)?window.workers:[],J=function(k){try{return JSON.parse(localStorage.getItem(k))||[]}catch(e){return []}};"+
+   "J('acrow5_leave_done_v1').concat(J('acrow5_leave_preview_v1')).forEach(function(r){if(!r||!r.id||ids[r.id]||String(r.from||'').slice(0,7)!==m)return;var p=r.type==='إذن',h=r.type==='نصف يوم'||r.kind==='نصف يوم'||Number(r.days)===0.5;if(!p&&!h)return;"+
+   "if(r.status==='pending'){ids[r.id]=1;if((String(r.group||'معين')==='معين')===(TY==='معين'))wait.push(r.name);return}if(r.status!=='approved')return;ids[r.id]=1;"+
+   "var c=window.acrowCn?window.acrowCn(r.no):String(r.no),w=AW.filter(function(x){return String(x.sn)===c})[0]||AW.filter(function(x){return String(x.num)===String(r.no)})[0];"+
+   "if(w?W.indexOf(w)<0:(String(r.group||'معين')==='معين')!==(TY==='معين'))return;var k=w?String(w.id):String(r.name),d=+String(r.from).slice(8,10);"+
+   "if(!by[k])by[k]={name:w?w.name:r.name,days:[]};var list=p?by[k].days:(half[k]=half[k]||[]);if(list.indexOf(d)<0)list.push(d)});"+
+   "var dm=function(a){return a.sort(function(x,y){return x-y}).map(function(d){return d+'/'+Number(m.slice(5,7))})};"+
+   "var rows=[],seen={};W.forEach(function(w){var k=String(w.id);");
+  rep("c:b?b.days.length:0,days:b?b.days.sort(function(x,y){return x-y}):[]})","c:b?b.days.length:0,days:b?dm(b.days):[],half:dm(half[k]||[])})");
+  rep("c:by[k].days.length,days:by[k].days.sort(function(x,y){return x-y})})","c:by[k].days.length,days:dm(by[k].days),half:dm(half[k]||[])})");
+  rep("(over?' | تعدّوا: '+over:'');","(over?' | تعدّوا: '+over:'')+(wait.length?' | مستنية الاعتماد (مش محسوبة): '+wait.join('، '):'');");
+  rep("<th>أيام الإذن</th>","<th>أيام الإذن</th><th>أيام نص اليوم</th>");
+  rep("(r.days.length?r.days.join(' ، '):'—')+'</td>","(r.days.length?r.days.join(' ، '):'—')+'</td><td>'+(r.half.length?r.half.join(' ، '):'—')+'</td>");
+  rep("' إذن'+(r.days.length?' (أيام: '+r.days.join('، ')+')':'')","' إذن'+(r.days.length?' (أيام: '+r.days.join('، ')+')':'')+(r.half.length?' — نص يوم: '+r.half.join('، '):'')");
   if(miss)console.warn('patchApp: '+miss);window.ACMISS=miss;
   return h}
 function start(html,ref,first){html=patchApp(html);APPHTML=html;html=extras(lockWelcome(holdName(splitBulk(html))));
